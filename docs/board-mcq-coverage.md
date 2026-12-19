@@ -40,6 +40,23 @@
 - [Caine και συν.](https://pubmed.ncbi.nlm.nih.gov/9010400/), [DHSC, κεφάλαιο 16](https://www.gov.uk/guidance/clinical-guidelines-for-alcohol-treatment/16-alcohol-care-in-acute-hospitals), [NICE CG100](https://www.nice.org.uk/guidance/cg100/chapter/recommendations) και [CG115](https://www.nice.org.uk/guidance/cg115/chapter/Recommendations)
 - [Ακαμπροσάτη](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=1cfe4675-766f-4f1a-b1a8-96bbdacfcfa5), [δισουλφιράμη](https://www.medicines.org.uk/emc/product/11168/smpc), [ύφεση](https://arcr.niaaa.nih.gov/media/1561/download)
 
+## Σεροτονινεργική τοξικότητα, κακόηθες νευροληπτικό σύνδρομο και αλληλεπιδράσεις
+
+| Πηγή και εξεταζόμενη γνώση | Προϋπάρχουσες | Προσθήκες |
+|---|---|---|
+| Oxford 25.9, Crash 2.8, hy_004, προφορικά 2B1, SOS — αναγνώριση και διαφορική | 137, 310, 470, 1552, 1840, 2964, 3130 | 3599 τρόμος χωρίς κλόνο, 3600 οφθαλμικός κλόνος κατά Hunter |
+| Oxford 25.9 και προφορικά 018_fu05 — αντιμετώπιση | 1693 | 3601 μηχανισμός υπερθερμίας, 3602 φαρμακολογία κυπροεπταδίνης |
+| Oxford 25.7, Crash 2.4, προφορικά και SOS — αλληλεπιδράσεις | 468, 470, 539, 1087, 1111, 1170, 1438, 1692, 2593 | 3603 δράση λινεζολίδης, 3604 χρονικό διάστημα από φλουοξετίνη σε φαινελζίνη, 3605 ψευδοεφεδρίνη |
+| Crash 2.8, hy_003, DSM-5-TR Self-Exam κεφ. 20, SOS και προφορικά 018_fu04 — κακόηθες νευροληπτικό σύνδρομο | 143, 428, 485, 1424, 2615, 2623, 2828, 3079, 3275 | 3606 σύνδρομο μετά από διακοπή λεβοντόπα, 3607 μυϊκή δράση δαντρολενίου, 3608 επανέναρξη μετά την ανάρρωση |
+
+Οι 137 και 1552 εξετάζουν ήδη τον κλόνο ως διαφοροδιαγνωστικό εύρημα. Οι 3599 και 3600 ζητούν εφαρμογή δύο διαφορετικών συνδυασμών Hunter ύστερα από υπερδοσολογία. Η 470 ζητά διάγνωση και η 539 αναφέρει την εξαίρεση της φλουοξετίνης στην εξήγηση. Η 3608 αφορά από του στόματος αγωγή. Δεν γενικεύθηκε συγκεκριμένος χρόνος αναμονής σε ενέσιμα μακράς δράσης. Η κυπροεπταδίνη εξετάζεται ως επικουρική επιλογή με περιορισμένη τεκμηρίωση.
+
+Πηγές ελέγχου
+
+- [Κριτήρια Hunter](https://pmc.ncbi.nlm.nih.gov/articles/PMC9122152/), [αντιμετώπιση σεροτονινεργικής τοξικότητας](https://pmc.ncbi.nlm.nih.gov/articles/PMC11862804/)
+- [Λινεζολίδη](https://www.dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=3e0d868d-f419-47e8-a3bc-41ececac468b), [φλουοξετίνη](https://dailymed.nlm.nih.gov/dailymed/drugInfo.cfm?setid=d1c768b5-64bb-4036-aa92-797b3a5f92eb), [ψευδοεφεδρίνη](https://www.medicines.org.uk/emc/product/4900/smpc)
+- [Διακοπή λεβοντόπα](https://pmc.ncbi.nlm.nih.gov/articles/PMC5873815/), [δαντρολένιο](https://www.ncbi.nlm.nih.gov/sites/books/NBK548144/), [επανέναρξη αντιψυχωσικού](https://www.cambridge.org/core/journals/bjpsych-advances/article/neuroleptic-malignant-syndrome-a-guide-for-psychiatrists/D2213CBF70C527161A8A29E44C369986)
+
 ## Επόμενες ενότητες
 
 Προτεραιότητα έχουν τα υπόλοιπα τοξικά σύνδρομα και τα ψυχιατρικά επείγοντα. Η υπόλοιπη ύλη των 258 πινάκων Oxford, των 41 πινάκων Crash Course, των προφορικών, του DSM-5-TR, του SOS και των άλλων συλλογών παραμένει προς ανασκόπηση.
