@@ -284,6 +284,12 @@
 
 Κλινικές πηγές για [κριτήρια εγκεφαλίτιδας](https://pmc.ncbi.nlm.nih.gov/articles/PMC5066574/), [θεραπεία](https://pmc.ncbi.nlm.nih.gov/articles/PMC8223680/), [απεικόνιση πρώτου επεισοδίου](https://www.nice.org.uk/guidance/ta136/chapter/1-Recommendations), [πορφυρίες](https://pmc.ncbi.nlm.nih.gov/articles/PMC10335308/), [Wilson](https://pmc.ncbi.nlm.nih.gov/articles/PMC10187853/), [μετανεφρίνες](https://academic.oup.com/edrv/article/44/5/862/7095670) και [θυρεοειδικό έλεγχο](https://www.nice.org.uk/guidance/ng145/chapter/recommendations).
 
+## Ενδοκρινικά και διατροφικά αίτια (hy_045–049)
+
+Τα προφορικά για δευτεροπαθή ψυχιατρικά συμπτώματα και για ανεπιθύμητες ενέργειες λιθίου ζητούν αναγνώριση σωματικών σημείων και επιλογή στοχευμένου ελέγχου. Οι 324 και 3744 εξετάζουν διαφορετικά αίτια διαταραχής ασβεστίου. Οι 3787–3788 εξετάζουν PTH και αποβολή ασβεστίου. Η 3789 εξετάζει εξωγενή έκθεση σε κορτικοειδή, οι 3790–3791 επινεφριδιακή κρίση και πρωτοπαθή ανεπάρκεια. Οι 1498 και 2267 καλύπτουν αναγνώριση ανεπάρκειας Β12· η 3792 ελέγχει ερμηνεία αμφίβολης Β12. Οι 1523 και 2339 καλύπτουν την τριάδα της πελλάγρας και τη νιασίνη· η 3793 εξετάζει τη φωτοκατανομή. Στις hy_045, hy_046 και hy_048 διευκρινίστηκαν αντίστοιχα η αιτία της υπερασβεστιαιμίας, η εξωγενής έκθεση και η δυνατότητα νευρολογικής εικόνας με φυσιολογική γενική αίματος.
+
+Πηγές για [υπερπαραθυρεοειδισμό](https://www.nice.org.uk/guidance/ng132/chapter/recommendations), [Cushing](https://www.endocrine.org/patient-engagement/endocrine-library/cushings-syndrome-and-cushing-disease), [επινεφριδιακή ανεπάρκεια](https://www.endocrine.org/clinical-practice-guidelines/primary-adrenal-insufficiency), [Β12](https://www.nice.org.uk/guidance/ng239/chapter/recommendations) και [περιδέραιο Casal](https://www.msdmanuals.com/professional/multimedia/image/casal-necklace).
+
 ## Επόμενες ενότητες
 
 Προτεραιότητα έχουν τα υπόλοιπα τοξικά σύνδρομα και τα ψυχιατρικά επείγοντα. Η υπόλοιπη ύλη των 258 πινάκων Oxford, των 41 πινάκων Crash Course, των προφορικών, του DSM-5-TR, του SOS και των άλλων συλλογών παραμένει προς ανασκόπηση.
