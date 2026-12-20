@@ -2337,7 +2337,7 @@ export const dsm5trChapter06Questions = [
 },
 { "id": 5, 
 "source": "DSM-5-TR Self-Exam, Chapter 6", 
-"stem": "Which of the following is a protective factor for suicide risk associated with obsessive-compulsive disorder (OCD)?", 
+"stem": "In a Swedish registry cohort of people with OCD, which factor was associated with lower risk of death by suicide but higher risk of a suicide attempt?",
 "options": [ 
 "Male gender.", 
 "Religious obsessions.", 
@@ -2345,7 +2345,7 @@ export const dsm5trChapter06Questions = [
 "Comorbid anxiety disorder." 
 ], 
 "correct": 3, 
-"explanation": "A systematic literature review of suicidal ideation and suicide attempts in clinical samples of individuals with OCD from multiple countries found a mean rate of lifetime suicide attempts of 14.2%, a mean rate of lifetime suicidal ideation of 44.1%, and a mean rate of current suicidal ideation of 25.9%. Predictors of greater suicide risk were severity of OCD, the symptom dimension of unacceptable thoughts, severity of comorbid depressive and anxiety symptoms, and past history of suicidality. Another international systematic review of 48 studies found a moderate to high significant association between suicidal ideation or suicide attempts and OCD.\nA cross-sectional study of 582 outpatients with OCD from Brazil found that 36% reported lifetime suicidal thoughts, 20% had made suicide plans, 11% had already attempted suicide, and 10% presented with current suicidal thoughts.\nThe sexual/religious dimension of OCD and comorbid substance use disorders were associated with suicidal thoughts and suicide plans, impulse-control disorders were associated with current suicidal thoughts and with suicide plans and attempts, and lifetime comorbid major depressive disorder and posttraumatic stress disorder were associated with all aspects of suicidal behaviors.\nIn a study using Swedish national registry data involving 36,788 individuals with OCD and matched general population control subjects, individuals with OCD had a higher risk of suicide death (OR = 9.8) and suicide attempt (OR = 5.5), and the increased risk for both outcomes remained substantial even after adjusting for psychiatric comorbidities. Comorbid personality or substance use disorder increased suicide risk, whereas female gender, higher parental education, and a comorbid anxiety disorder were protective factors.\n\n(pg 269)" 
+"explanation": "In the cohort of 36,788 people with OCD, comorbid anxiety disorders were associated with a lower hazard of death by suicide (HR 0.51) and a higher hazard of suicide attempt (HR 1.55). These associations do not establish causal protection for an individual. Fernández de la Cruz et al., PMCID PMC5658663."
 },
 { "id": 6, 
 "source": "DSM-5-TR Self-Exam, Chapter 6", 
@@ -4755,15 +4755,15 @@ export const dsm5trChapter17Questions = [
 },
 { "id": 4, 
 "source": "DSM-5-TR Self-Exam, Chapter 17", 
-"stem": "Which pattern is characteristic of major or mild neurocognitive disorder with Lewy bodies (NCDLB)?", 
+"stem": "Which pattern best describes the overall course of neurocognitive disorder with Lewy bodies across years, apart from fluctuations within a day?",
 "options": [ 
 "Acute onset and rapid progression.", 
 "Insidious onset and gradual progression.", 
 "Insidious onset and rapid progression.", 
-"Waxing and waning presentation." 
+"Discrete attacks with full recovery between episodes."
 ], 
 "correct": 1, 
-"explanation": "NCDLB is a gradually progressive neurodegenerative disorder with an insidious onset.\n\n(pg 699-700)" 
+"explanation": "The underlying decline is usually insidious and progressive. Marked fluctuations in attention and alertness over hours or days may occur within that longer course."
 },
 { "id": 5, 
 "source": "DSM-5-TR Self-Exam, Chapter 17", 
@@ -4779,7 +4779,7 @@ export const dsm5trChapter17Questions = [
 },
 { "id": 6, 
 "source": "DSM-5-TR Self-Exam, Chapter 17", 
-"stem": "A 72-year-old man presents with recurrent falls, syncope, visual hallucinations, episodes of unexplained loss of consciousness, orthostatic hypotension, and urinary incontinence. What is the best provisional diagnosis?", 
+"stem": "A 72-year-old man has gradually progressive, objectively documented cognitive decline with recurrent detailed visual hallucinations, falls, syncope and orthostatic hypotension. He has no spontaneous parkinsonism, marked fluctuations in attention, dream enactment or known neuroleptic sensitivity. Which provisional diagnosis best fits?",
 "options": [ 
 "New-onset schizophrenia.", 
 "Possible major or mild neurocognitive disorder with Lewy bodies.", 
@@ -4787,7 +4787,7 @@ export const dsm5trChapter17Questions = [
 "New-onset seizure disorder." 
 ], 
 "correct": 1, 
-"explanation": "Visual hallucinations, autonomic dysfunction, falls, syncope, and fluctuating cognition strongly suggest Lewy body disease.\n\n(pg 700)" 
+"explanation": "Recurrent well-formed visual hallucinations are a core feature. Falls, syncope and autonomic dysfunction support the diagnosis but do not count as additional core features. With a single core feature and no suggestive diagnostic feature, possible neurocognitive disorder with Lewy bodies fits best."
 },
 { "id": 7, 
 "source": "DSM-5-TR Self-Exam, Chapter 17", 
@@ -4995,7 +4995,7 @@ export const dsm5trChapter17Questions = [
 },
 { "id": 24, 
 "source": "DSM-5-TR Self-Exam, Chapter 17", 
-"stem": "A physician suspects major neurocognitive disorder due to Huntington's disease but cannot yet determine the etiology with sufficient certainty. Which diagnosis should be recorded?", 
+"stem": "A patient presents with distressing acquired cognitive symptoms suggestive of a neurocognitive disorder. The available history and testing are insufficient to establish whether criteria for mild or major neurocognitive disorder are met. Huntington disease is under investigation. Which diagnosis best reflects the information available?",
 "options": [ 
 "Unspecified central nervous system disorder.", 
 "Unspecified neurocognitive disorder.", 
@@ -5003,7 +5003,7 @@ export const dsm5trChapter17Questions = [
 "Huntington's disease." 
 ], 
 "correct": 1, 
-"explanation": "Unspecified neurocognitive disorder.\n\n(pg 732)" 
+"explanation": "Unspecified neurocognitive disorder is appropriate when clinically significant symptoms are present but information is insufficient to make a more specific diagnosis. Uncertainty about the cause alone does not erase an established level of impairment."
 }
 ];
 
