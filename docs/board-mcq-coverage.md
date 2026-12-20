@@ -290,6 +290,14 @@
 
 Πηγές για [υπερπαραθυρεοειδισμό](https://www.nice.org.uk/guidance/ng132/chapter/recommendations), [Cushing](https://www.endocrine.org/patient-engagement/endocrine-library/cushings-syndrome-and-cushing-disease), [επινεφριδιακή ανεπάρκεια](https://www.endocrine.org/clinical-practice-guidelines/primary-adrenal-insufficiency), [Β12](https://www.nice.org.uk/guidance/ng239/chapter/recommendations) και [περιδέραιο Casal](https://www.msdmanuals.com/professional/multimedia/image/casal-necklace).
 
+## Επιληψία και παροξυσμικά ψυχιατρικά φαινόμενα (hy_050, προφορικό Q54)
+
+Η 2335 εξετάζει την ταξινόμηση της εστιακής κρίσης, ενώ η 3794 τη μαρτυρία που βοηθά να διακριθεί ο ικτικός φόβος από τον πανικό. Η 2020 καλύπτει τη χρόνια μεσοκριτική ψύχωση. Οι 3795–3796 εξετάζουν το διαυγές μεσοδιάστημα της μετακριτικής ψύχωσης και την επείγουσα διερεύνηση επίμονης διαταραχής συνείδησης μετά τους σπασμούς. Οι 3797–3798 καλύπτουν τον αρχικό καρδιολογικό έλεγχο και την επιλογή παρατεταμένης καταγραφής όταν παραμένει διαγνωστική αβεβαιότητα.
+
+Οι 1484, 2077, 2951, 3054 και 3126 καλύπτουν τη διαφορική των λειτουργικών κρίσεων. Οι 1484 και 2077 αναθεωρήθηκαν ώστε η διάγνωση να στηρίζεται στη σημειολογία του συνήθους συμβάντος και στην κατάλληλη ερμηνεία του βιντεο-ΗΕΓ. Στην 2548 η ατεκμηρίωτη συχνότητα παθολογικού ΗΕΓ σε βίαιους παραβάτες αντικαταστάθηκε από ερώτηση για τη χρονική συσχέτιση συμβάντος και ηλεκτρικής κρίσης.
+
+Πηγές για [έλεγχο πρώτης κρίσης](https://www.nice.org.uk/guidance/ng217/chapter/diagnosis-and-assessment-of-epilepsy), [ταξινόμηση ILAE](https://www.ilae.org/guidelines/definition-and-classification/updated-classification-of-epileptic-seizures-2025), [ψύχωση στην επιληψία](https://pmc.ncbi.nlm.nih.gov/articles/PMC6620723/) και [διαφορική σημειολογία λειτουργικών κρίσεων](https://pmc.ncbi.nlm.nih.gov/articles/PMC9208424/).
+
 ## Επόμενες ενότητες
 
 Προτεραιότητα έχουν τα υπόλοιπα τοξικά σύνδρομα και τα ψυχιατρικά επείγοντα. Η υπόλοιπη ύλη των 258 πινάκων Oxford, των 41 πινάκων Crash Course, των προφορικών, του DSM-5-TR, του SOS και των άλλων συλλογών παραμένει προς ανασκόπηση.
