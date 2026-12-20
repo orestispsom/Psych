@@ -211,6 +211,26 @@
 - [Παραληρητική παρασίτωση](https://pmc.ncbi.nlm.nih.gov/articles/PMC10689332/), [σημείο δείγματος](https://pmc.ncbi.nlm.nih.gov/articles/PMC2772366/), [ερωτομανικός τύπος](https://www.msdmanuals.com/professional/psychiatric-disorders/schizophrenia-and-related-disorders/delusional-disorder), [APA — επινεμόμενα συμπτώματα](https://www.psychiatry.org/getcontentasset/2f985d86-684c-485f-b03d-b599180e3124/dfc3d011-8f63-43f6-9ed8-4b444333a1d0/apa-dsm5tr-otherspecifiedschizophrenia?language=en), [οσφρητική αναφορά](https://www.msdmanuals.com/professional/psychiatric-disorders/obsessive-compulsive-and-related-disorders/olfactory-reference-disorder)
 - [Σύνδρομα παραγνώρισης](https://pmc.ncbi.nlm.nih.gov/articles/PMC12574730/), [αναδιπλασιαστική παραμνησία](https://pmc.ncbi.nlm.nih.gov/articles/PMC10086811/), [προσωπαγνωσία](https://pmc.ncbi.nlm.nih.gov/articles/PMC10563980/)
 
+## Γενετικά και νευροαναπτυξιακά σύνδρομα (3733–3746)
+
+| Ύλη | Υπάρχουσα κάλυψη | Νέα εξεταζόμενη διάκριση |
+|---|---|---|
+| hy_023, προφορικά 4D1, Oxford 16.4 | 47 κλασική παλινδρόμηση | 3733 συνύπαρξη ΔΑΦ μετά τη σταθεροποίηση, 3742 MECP2 |
+| hy_024, Oxford 17.4 | 1412, 1572, 2274, 2288 φαινότυπος και FMR1 | 3743 προμετάλλαξη και όψιμος τρόμος με αταξία, 3745 ωοθηκική ανεπάρκεια |
+| hy_025–026, Oxford 17.2, DSM Self-Exam 6.10 | 1363 βασική εικόνα συσσώρευσης | 3735 εξέλιξη σίτισης στο Prader-Willi, 3736 Angelman, 3741 γονεϊκή προέλευση της έλλειψης, 3746 αιτιώδης απόδοση της συσσώρευσης |
+| hy_027, Oxford 17.2 | Δεν βρέθηκε ερώτηση αναγνώρισης | 3737 γνωστικό προφίλ Williams, 3744 συσχέτιση 7q11.23 με καρδιαγγειακή βλάβη |
+| hy_028, Oxford 11.10, προφορικά γενετικής της ψύχωσης | 3063 αναγνώριση 22q11.2 και συσχέτιση με ψύχωση | 3734 συχνότητα σχιζοφρένειας στους ενήλικους φορείς |
+| hy_029 | 2754 κίνδυνος ΔΕΠΥ | 3738 προγεννητική έκθεση από το πρότυπο δυσμορφιών και τη λειτουργικότητα |
+| hy_030–031, Oxford 16.4 και 17.2 | 1330 κληρονομικότητα, χωρίς την κλινική διαφοροδιάγνωση | 3739 NF1 και οπτική οδός, 3740 οζώδης σκλήρυνση και υποεπενδυματικά οζίδια |
+
+**Όρια ερμηνείας.** Στην hy_030 ο ακριβής όρος είναι «νευροϊνώματα» αντί «νευρινώματα». Οι ελλείψεις των hy_025–026 αποτελούν έναν από τους δυνατούς μηχανισμούς. Η 3741 ορίζει ρητά ότι έχει ανιχνευθεί έλλειψη. Η 3734 αφορά σχιζοφρένεια και δεν συνενώνει διαφορετικές εκβάσεις του Oxford 11.10. Στο DSM Self-Exam 1.8 η αναφορά στο Rett αφορά την πορεία. Η κύρια διάκριση της επίκτητης νοητικής αναπηρίας μετά από κάκωση παραμένει για τον έλεγχο της νοητικής αναπηρίας και των νευρογνωστικών διαταραχών. Δεν προέκυψε πρόσθετο σχετικό λήμμα στο SOS από την αναζήτηση ονομασιών.
+
+Κλινική διασταύρωση
+
+- [Rett](https://www.ncbi.nlm.nih.gov/books/NBK1497/), [κριτήρια ΔΑΦ](https://www.cdc.gov/autism/hcp/diagnosis/), [FMR1](https://www.ncbi.nlm.nih.gov/books/NBK1384/), [εύρος επαναλήψεων](https://medlineplus.gov/genetics/condition/fragile-x-syndrome/)
+- [Prader-Willi](https://medlineplus.gov/genetics/condition/prader-willi-syndrome/), [Angelman](https://www.ncbi.nlm.nih.gov/books/NBK1144/), [κριτήρια συσσώρευσης](https://www.ncbi.nlm.nih.gov/books/NBK519704/), [Williams](https://www.ncbi.nlm.nih.gov/books/NBK1249/), [22q11.2](https://www.ncbi.nlm.nih.gov/books/NBK1523/)
+- [Προγεννητική έκθεση σε αλκοόλ](https://www.cdc.gov/fasd/about/index.html), [NF1](https://www.ncbi.nlm.nih.gov/books/NBK1109/), [οζώδης σκλήρυνση](https://www.ncbi.nlm.nih.gov/books/NBK1220/)
+
 ## Επόμενες ενότητες
 
 Προτεραιότητα έχουν τα υπόλοιπα τοξικά σύνδρομα και τα ψυχιατρικά επείγοντα. Η υπόλοιπη ύλη των 258 πινάκων Oxford, των 41 πινάκων Crash Course, των προφορικών, του DSM-5-TR, του SOS και των άλλων συλλογών παραμένει προς ανασκόπηση.
