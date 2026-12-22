@@ -11,7 +11,9 @@ import { saveStudyPosition } from '../lib/studyPosition';
 import BoardRevisionNotes from './BoardRevisionNotes';
 import '../styles/oral-workspace.css';
 
-const recallLabel = 'Πολύ υψηλή προτεραιότητα · Προφορικά Σεπτεμβρίου 2026';
+const recallLabel = q => q.septemberRecall
+  ? 'Υψηλή προτεραιότητα · Προφορικά Σεπτεμβρίου 2026'
+  : 'Υψηλή προτεραιότητα · Θέμα προηγούμενων προφορικών';
 
 export default function OralWorkspace({ oralProgress, onQuestionMastered, profileId,
   renderAnswer, renderCrucial }) {
@@ -91,8 +93,8 @@ export default function OralWorkspace({ oralProgress, onQuestionMastered, profil
         {!sources && !error && <p role="status">Φόρτωση κρίσιμων θεμάτων…</p>}
         {error && <p role="alert">Τα κρίσιμα θέματα δεν φορτώθηκαν. <button type="button" onClick={() => setRetry(value => value + 1)}>Δοκιμή ξανά</button></p>}
         {current ? <article className="oral-reading" key={current.id}>
-          {current.septemberRecall && <p className="oral-recall"><strong>{recallLabel}</strong><br />
-            Από μαρτυρία εξεταζομένου · {current.septemberRecall}</p>}
+          {current.recalledTopic && <p className="oral-recall"><strong>{recallLabel(current)}</strong>{current.septemberRecall && <><br />
+            Από μαρτυρία εξεταζομένου · {current.septemberRecall}</>}</p>}
           <div className="oral-reading-heading"><h4>{current.text}</h4>
             <button type="button" className={`oral-check ${checked[current.id] ? 'is-checked' : ''}`}
               aria-label="Ολοκληρώθηκε" aria-pressed={Boolean(checked[current.id])} title="Σημείωση ολοκλήρωσης"
@@ -116,7 +118,7 @@ export default function OralWorkspace({ oralProgress, onQuestionMastered, profil
         </article> : <section className="oral-question-index" aria-label="Ερωτήσεις κεφαλαίου">
           <div className="oral-list-caption">{visible.length} ερωτήσεις</div>
           <ol>{visible.map((q, position) => <li key={q.id}><Link to={pathForOralPage(q.chapter, q.id)} className={checked[q.id] ? 'is-checked' : ''}><span className="oral-list-position">{position + 1}</span>
-            <span>{q.text}{q.septemberRecall && <small className="oral-recall">{recallLabel}</small>}</span>{checked[q.id] && <Icons.Check />}</Link></li>)}</ol>
+            <span>{q.text}{q.recalledTopic && <small className="oral-recall">{recallLabel(q)}</small>}</span>{checked[q.id] && <Icons.Check />}</Link></li>)}</ol>
           {!visible.length && <div className="oral-desk-empty">Δεν έχουν προστεθεί ερωτήσεις σε αυτό το κεφάλαιο.</div>}
         </section>}
       </section>

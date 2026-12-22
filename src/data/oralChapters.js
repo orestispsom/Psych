@@ -220,11 +220,47 @@ const septemberRecall = {
   Q87: 'Κακόηθες νευροληπτικό σύνδρομο',
 };
 
+// Destinations of recalled requirements in docs/oral-source-review.json.
+const recalledDestinations = [
+  '1Aa1', '1Ab3', '1Ab6', '1Ad3', '1Ad4', '1Ad5', '1Ad6',
+  '1Ad7', '1Ae3', '1Ag2', '1Ag3', '1Ag4', '1Az1', '1B3',
+  '1B4', '1Ca1', '1Ca2', '1Ca3', '1Ca4', '1Ca5', '1Cb1',
+  '1Cb2', '1Cd1', '1Cd3', '1Cd4', '1Cg1', '2Aa3', '2Aa4',
+  '2Ad2', '2Ad4', '2B1', '2B3', '2C2', '3A4', '3A8',
+  '3B3', '3B5', '3B9', '3C4', '3C5', '3C7', '3C8',
+  '3D1', '3D10', '3D11', '3D12', '3D13', '3D14', '3D15',
+  '3D19', '3D20', '3D21', '3D22', '3D24', '3D25', '3D28',
+  '3D29', '3D3', '3D4', '3D5', '3D6', '3D8', '4A1',
+  '4A2', '4C3', '4C4', '5A10', '5A2', '5A3', '5A5',
+  '5A6', '5A7', '5A8', '5B1', 'Q1', 'Q10', 'Q100',
+  'Q11', 'Q12', 'Q13', 'Q14', 'Q15', 'Q16', 'Q17',
+  'Q18', 'Q19', 'Q2', 'Q21', 'Q22', 'Q23', 'Q24',
+  'Q25', 'Q26', 'Q27', 'Q28', 'Q29', 'Q3', 'Q30',
+  'Q31', 'Q32', 'Q33', 'Q34', 'Q35', 'Q37', 'Q38',
+  'Q4', 'Q40', 'Q41', 'Q42', 'Q44', 'Q45', 'Q46',
+  'Q47', 'Q48', 'Q49', 'Q5', 'Q50', 'Q51', 'Q52',
+  'Q53', 'Q54', 'Q56', 'Q58', 'Q59', 'Q6', 'Q60',
+  'Q62', 'Q63', 'Q64', 'Q65', 'Q66', 'Q67', 'Q68',
+  'Q69', 'Q7', 'Q71', 'Q73', 'Q76', 'Q77', 'Q78',
+  'Q79', 'Q80', 'Q81', 'Q82', 'Q85', 'Q86', 'Q87',
+  'Q88', 'Q89', 'Q9', 'Q90', 'Q91', 'Q93', 'Q95',
+  'Q96', 'Q97', 'Q99', 'ch13_binge_arfid', 'ch13_parasomnias', 'ch13_sleep_differential', 'exam_alcohol_types',
+  'exam_bipolar_biology', 'exam_bipolar_cognition', 'exam_classification', 'exam_coping', 'exam_dat_scan', 'exam_depression_course', 'exam_eeg',
+  'exam_flumazenil', 'exam_hepatic', 'exam_neurotransmitters', 'exam_non_sri', 'exam_older_presentation', 'exam_opioid_receptors', 'exam_psychodynamic',
+  'exam_specific_phobia', 'exam_stabilizers', 'exam_stimulation', 'jan2026_02', 'jan2026_03', 'jan2026_04', 'jan2026_05',
+  'jan2026_07', 'jan2026_11', 'jan2026_15', 'jan2026_16', 'jan2026_17', 'jan2026_18', 'jan2026_22',
+  'jan2026_28', 'jan2026_29', 'jan2026_30', 'oral_core_008_fu03', 'oral_core_012_fu01', 'oral_core_012_fu03', 'oral_core_014',
+  'oral_core_024', 'oral_core_035', 'oral_core_035_fu02', 'oral_core_035_fu03', 'oral_core_035_fu05', 'oral_core_035_fu06', 'oral_core_036',
+  'oral_core_039',
+];
+
 export function buildOralBank(previous, clinical, crucialQuestions) {
   const history = previous.flatMap(group => (group.topics || []).flatMap(topic =>
     (topic.subtopics || [topic]).flatMap(section => (section.questions || []).map(q => ({
       ...q, kind: 'past', context: [topic.title, section !== topic && section.title].filter(Boolean).join(' · '),
     })))));
+  const recalled = new Set([...history.map(q => q.id), ...recalledDestinations, ...Object.keys(septemberRecall)]
+    .map(id => oralRetirements[id] || id));
   return [...history, ...chapterThirteenFoundations, ...extraQuestions, ...chapterOneAdditions, ...chapters2to6Additions, ...clinical.map(q => ({ ...q, text: q.question, kind: 'clinical', context: q.subtopic })),
     ...crucialQuestions.map(q => ({ ...q, text: q.title, kind: 'crucial', context: '100 Κρίσιμα Θέματα' }))]
     .filter(q => !Object.hasOwn(oralRetirements, q.id) && !oralRequestedRemovals.has(q.id))
@@ -233,7 +269,7 @@ export function buildOralBank(previous, clinical, crucialQuestions) {
       const extra = Object.hasOwn(chapters2to6Notes, q.id) ? undefined : followupSections[q.id];
       // Follow-ups extend the displayed answer, preserving older plain text.
       const sections = base?.sections || (extra ? [{ title: 'Κύρια στοιχεία', paragraphs: [q.answer] }] : []);
-      return { ...q, septemberRecall: septemberRecall[q.id], text: chapterOnePrompts[q.id] || chapters2to6Prompts[q.id] || q.text, chapter: chapterForQuestion(q.id), additionalAnswer: oralConsolidatedPoints[q.id] || [],
+      return { ...q, recalledTopic: recalled.has(q.id), septemberRecall: septemberRecall[q.id], text: chapterOnePrompts[q.id] || chapters2to6Prompts[q.id] || q.text, chapter: chapterForQuestion(q.id), additionalAnswer: oralConsolidatedPoints[q.id] || [],
         ...((base || extra) ? { studyNotes: { ...base, hideSources: true,
           sections: [...sections, ...(extra || [])] } } : {}),
       };
