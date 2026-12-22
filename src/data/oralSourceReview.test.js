@@ -16,8 +16,8 @@ describe('oral source review traceability', () => {
     expect(additions).toHaveLength(75);
     expect(new Set(additions).size).toBe(75);
     const bank = buildOralBank(previous, clinical, crucial);
-    expect(bank).toHaveLength(376);
-    expect(new Set(bank.map(q => q.id)).size).toBe(376);
+    expect(bank).toHaveLength(377);
+    expect(new Set(bank.map(q => q.id)).size).toBe(377);
     expect(additions.filter(id => !oralRequestedRemovals.has(id)).every(id => bank.some(q => q.id === (oralRetirements[id] || id)))).toBe(true);
     for (const q of bank) {
       expect(q.studyNotes?.hideSources, q.id).toBe(true);

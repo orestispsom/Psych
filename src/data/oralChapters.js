@@ -139,7 +139,7 @@ export function chapterForQuestion(id) {
 // used in alcohol treatment); fallback leaves unfamiliar questions visible.
 const substanceOrder = [
   ['general', ['Q37', '3D15', '3B9', 'jan2026_18', '3B7']],
-  ['alcohol', ['oral_core_014', 'oral_core_014_fu01', 'Q38', 'oral_core_014_fu02',
+  ['alcohol', ['exam_alcohol_limits', 'oral_core_014', 'oral_core_014_fu01', 'Q38', 'oral_core_014_fu02',
     '1B6', 'oral_core_014_fu04', 'oral_core_014_fu06', '3B5', '3B3', 'Q39']],
   ['opioids', ['Q40', '3D18', '3B6']],
   ['cannabis', ['Q41', '3D17']],
@@ -206,6 +206,20 @@ export function orderOralQuestions(questions) {
     }).map(item => item.question);
 }
 
+// One examinee's September 2026 recollection. Labels describe the recalled
+// subject only, as several existing cards cover broader questions.
+const septemberRecall = {
+  ch1_thought_form: 'Μορφή της σκέψης',
+  exam_volition: 'Διαταραχές βούλησης',
+  oral_core_035_fu02: 'Διαταραχές ψυχοκινητικότητας',
+  exam_alcohol_limits: 'Όρια αλκοόλ στον εκπνεόμενο αέρα και στο αίμα',
+  '3B7': 'Χρόνοι ανίχνευσης ανά ουσία στα ούρα',
+  Q39: 'Φάρμακα για τη διαταραχή χρήσης αλκοόλ και ανεπιθύμητες ενέργειες',
+  Q62: 'Νευρική ανορεξία',
+  oral_core_024_fu04: 'Ενδείξεις εισαγωγής σε παθολογική κλινική στη νευρική ανορεξία',
+  Q87: 'Κακόηθες νευροληπτικό σύνδρομο',
+};
+
 export function buildOralBank(previous, clinical, crucialQuestions) {
   const history = previous.flatMap(group => (group.topics || []).flatMap(topic =>
     (topic.subtopics || [topic]).flatMap(section => (section.questions || []).map(q => ({
@@ -219,7 +233,7 @@ export function buildOralBank(previous, clinical, crucialQuestions) {
       const extra = Object.hasOwn(chapters2to6Notes, q.id) ? undefined : followupSections[q.id];
       // Follow-ups extend the displayed answer, preserving older plain text.
       const sections = base?.sections || (extra ? [{ title: 'Κύρια στοιχεία', paragraphs: [q.answer] }] : []);
-      return { ...q, text: chapterOnePrompts[q.id] || chapters2to6Prompts[q.id] || q.text, chapter: chapterForQuestion(q.id), additionalAnswer: oralConsolidatedPoints[q.id] || [],
+      return { ...q, septemberRecall: septemberRecall[q.id], text: chapterOnePrompts[q.id] || chapters2to6Prompts[q.id] || q.text, chapter: chapterForQuestion(q.id), additionalAnswer: oralConsolidatedPoints[q.id] || [],
         ...((base || extra) ? { studyNotes: { ...base, hideSources: true,
           sections: [...sections, ...(extra || [])] } } : {}),
       };

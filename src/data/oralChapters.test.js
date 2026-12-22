@@ -30,7 +30,7 @@ describe('Greek oral chapter organization', () => {
     const bank = buildOralBank(previous, clinical, crucial);
     const history = previous.flatMap(g => g.topics.flatMap(t => (t.subtopics || [t]).flatMap(s => s.questions || [])));
     expect(Object.keys(oralRetirements)).toHaveLength(190);
-    expect(bank).toHaveLength(376);
+    expect(bank).toHaveLength(377);
     expect(bank).toHaveLength(history.length + clinical.length + crucial.length + chapterThirteenFoundations.length + extraQuestions.length + chapterOneAdditions.length + chapters2to6Additions.length - Object.keys(oralRetirements).length - oralRequestedRemovals.size);
     expect(new Set(bank.map(q => q.id)).size).toBe(bank.length);
     expect(bank.filter(q => !oralChapters.some(ch => ch.id === q.chapter))).toEqual([]);
@@ -95,7 +95,7 @@ describe('Greek oral chapter organization', () => {
   });
   it('uses the same active bank in global search, excluding all retired cards', async () => {
     const oral = (await getSearchIndex()).filter(item => item.scope === 'oral');
-    expect(oral).toHaveLength(376);
+    expect(oral).toHaveLength(377);
     expect(oral.some(item => oralRetirements[item.state.oralQuestionId])).toBe(false);
     expect(oral.find(item => item.state.oralQuestionId === '2Ag1').body).toContain('SERT');
   });

@@ -23,7 +23,7 @@ const earlier = { ...ch13, ...ch14, ...ch15, ...ch16, ...ch17to19 };
 
 describe('Chapter 20 board revision', () => {
   it('covers the prior questions, additions and moved neurobiology entry and preserves imported records and earlier notes', () => {
-    expect(chapter).toHaveLength(32);
+    expect(chapter).toHaveLength(33);
     expect(Object.keys(notes).sort()).toEqual(chapter.filter(q => notes[q.id]).map(q => q.id).sort());
     for (const q of chapter.filter(q => notes[q.id])) expect(q.studyNotes.sections).toEqual(expect.arrayContaining(notes[q.id].sections));
     for (const q of bank.filter(q => earlier[q.id] && q.id !== 'Q67')) expect(q.studyNotes.sections).toEqual(expect.arrayContaining(earlier[q.id].sections));
