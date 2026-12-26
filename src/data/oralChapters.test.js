@@ -28,7 +28,10 @@ describe('Greek oral chapter organization', () => {
   });
   it('places every active question exactly once and preserves archived source records', () => {
     const bank = buildOralBank(previous, clinical, crucial);
-    const history = previous.flatMap(g => g.topics.flatMap(t => (t.subtopics || [t]).flatMap(s => s.questions || [])));
+    const archived = previous.find(g => g.id === 'september-2026');
+    expect(archived.topics.flatMap(t => t.questions)).toHaveLength(21);
+    expect(bank.some(q => q.id.startsWith('sep2026_'))).toBe(false);
+    const history = previous.filter(g => g.id !== 'september-2026').flatMap(g => g.topics.flatMap(t => (t.subtopics || [t]).flatMap(s => s.questions || [])));
     expect(Object.keys(oralRetirements)).toHaveLength(190);
     expect(bank).toHaveLength(377);
     expect(bank).toHaveLength(history.length + clinical.length + crucial.length + chapterThirteenFoundations.length + extraQuestions.length + chapterOneAdditions.length + chapters2to6Additions.length - Object.keys(oralRetirements).length - oralRequestedRemovals.size);
@@ -96,6 +99,7 @@ describe('Greek oral chapter organization', () => {
   it('uses the same active bank in global search, excluding all retired cards', async () => {
     const oral = (await getSearchIndex()).filter(item => item.scope === 'oral');
     expect(oral).toHaveLength(377);
+    expect(oral.some(item => item.state.oralQuestionId.startsWith('sep2026_'))).toBe(false);
     expect(oral.some(item => oralRetirements[item.state.oralQuestionId])).toBe(false);
     expect(oral.find(item => item.state.oralQuestionId === '2Ag1').body).toContain('SERT');
   });

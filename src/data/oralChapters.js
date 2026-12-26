@@ -255,7 +255,8 @@ const recalledDestinations = [
 ];
 
 export function buildOralBank(previous, clinical, crucialQuestions) {
-  const history = previous.flatMap(group => (group.topics || []).flatMap(topic =>
+  // Preserve the September recall in the source while excluding it from active study and search.
+  const history = previous.filter(group => group.id !== 'september-2026').flatMap(group => (group.topics || []).flatMap(topic =>
     (topic.subtopics || [topic]).flatMap(section => (section.questions || []).map(q => ({
       ...q, kind: 'past', context: [topic.title, section !== topic && section.title].filter(Boolean).join(' · '),
     })))));
