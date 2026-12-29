@@ -68,9 +68,6 @@ it('reopens saved results after reload, reviews mistakes, and retries without ov
   await screen.findByRole('button', { name: /Εξάσκηση μόνο των λαθών \(1\)/ });
   expect(profile().mcqProgress.questions[question.id].attempts).toBe(answerCount);
   expect(profile().mcqProgress.writtenExamDraft).toEqual(draft);
-  await user.click(screen.getByRole('button', { name: /Ανασκόπηση λαθών/ }));
-  expect(await screen.findByText(question.stem, { exact: true })).toBeInTheDocument();
-  await user.click(screen.getByRole('button', { name: /Results/ }));
   await user.click(screen.getByRole('button', { name: /Εξάσκηση μόνο των λαθών \(1\)/ }));
   expect(view.container.querySelector('.mcq-q-index').textContent).toMatch(/1\s*\/\s*1/);
   const retryOptions = [...view.container.querySelectorAll('.options-list button')];

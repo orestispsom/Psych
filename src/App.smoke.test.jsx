@@ -286,24 +286,12 @@ describe("golden path smoke tests", () => {
     await user.keyboard("{Enter}");
     expect(screen.getByText("Η ομάδα ολοκληρώθηκε")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Νέα συνεδρία από την αρχή" })).toBeInTheDocument();
-    const review = screen.getByRole("button", { name: /Ανασκόπηση λαθών/ });
-    await user.click(review);
-    await user.keyboard("{Escape}");
-    expect(screen.getByText("Η ομάδα ολοκληρώθηκε")).toBeInTheDocument();
-
-    await user.click(screen.getByRole("button", { name: /Ανασκόπηση λαθών/ }));
-    if (screen.queryByRole("button", { name: "Επόμενο λάθος" })) {
-      await user.keyboard("{ArrowRight}");
-      expect(screen.getByRole("heading", { name: /Λάθος 2 από/ })).toBeInTheDocument();
-      await user.keyboard("{ArrowLeft}");
-      expect(screen.getByRole("heading", { name: /Λάθος 1 από/ })).toBeInTheDocument();
-    }
-    while (screen.queryByRole("button", { name: "Επόμενο λάθος" })) {
-      await user.keyboard(" ");
-    }
-    expect(screen.getByRole("button", { name: "Ολοκλήρωση ανασκόπησης" })).toBeInTheDocument();
-    await user.keyboard("{Enter}");
-    expect(screen.getByText("Η ομάδα ολοκληρώθηκε")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /Ανασκόπηση λαθών/ })).toBeNull();
+    await user.click(screen.getByRole("button", { name: /Εξάσκηση μόνο των λαθών/ }));
+    expect(stems.has(container.querySelector(".question-stem").textContent)).toBe(true);
+    expect(container.querySelector(".option-btn.selected, .option-btn.correct, .option-btn.incorrect")).toBeNull();
+    expect(screen.getByRole("button", { name: "Καταχώρηση" })).toBeDisabled();
+    await user.click(screen.getByRole("button", { name: "Επιστροφή στο αρχικό τεστ" }));
     expect(screen.getByRole("button", { name: "Ερωτήσεις ανά Κατηγορία" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Μενού MCQ" })).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Συνέχεια με έως 10 ερωτήσεις" }));

@@ -157,17 +157,6 @@ function getStoredOptionOrder(question, optionOrders = {}) {
   return optionIndexes;
 }
 
-function getDisplayedOptionIndex(question, originalIndex, optionOrders = {}) {
-  const optionOrder = getStoredOptionOrder(question, optionOrders);
-  const displayIndex = optionOrder.indexOf(originalIndex);
-  return displayIndex >= 0 ? displayIndex : originalIndex;
-}
-
-function getDisplayedOptionLetter(question, originalIndex, optionOrders = {}) {
-  if (!Number.isInteger(originalIndex)) return "-";
-  return OPTION_LETTERS[getDisplayedOptionIndex(question, originalIndex, optionOrders)] || "-";
-}
-
 function normalizeGreekSearch(text) {
   return String(text || "")
     .toLowerCase()
@@ -1754,6 +1743,16 @@ function selectUniqueQuestions(candidates, count, usedIds = new Set()) {
 }
 
 function selectWeaknessQuestions(progress, count = WEAKNESS_SESSION_SIZE, qualitySignals = {}) {
+  if (count === "all") {
+    const missedIds = new Set((progress.attempts || [])
+      .filter(attempt => attempt.isCorrect === false)
+      .map(attempt => String(attempt.questionId)));
+    return QUESTIONS.filter(question => {
+      const record = getQuestionProgress(progress, question.id);
+      return missedIds.has(String(question.id)) || getWrongCount(record) > 0 ||
+        record.lastCorrect === false || record.consecutiveWrong > 0 || record.confidentWrongCount > 0;
+    });
+  }
   return rankQuestionsWithQuality(
     QUESTIONS.filter(question => isWeaknessCandidate(question, progress) && scoreQuestionForWeakness(question, progress) >= 25),
     question => scoreQuestionForWeakness(question, progress),
@@ -3341,7 +3340,7 @@ function McqSelect({ onBack, onStart, onHome, progressSummary, writtenExamSessio
 
   const modes = [
     { id: 'sprint', icon: <Icons.Bolt />, title: 'Mini-test', detail: '10, 25, 50 ή 100 ερωτήσεις εξάσκησης' },
-    { id: 'weakness', icon: <Icons.ThumbsDown />, title: 'Επανάληψη λαθών', detail: '10, 25, 50 ή 100 ερωτήσεις από τα λάθη σου' },
+    { id: 'weakness', icon: <Icons.ThumbsDown />, title: 'Επανάληψη λαθών', detail: 'Όλα τα λάθη σου ή 10, 25, 50 ή 100 ερωτήσεις' },
     { id: 'category', icon: <Icons.BookOpen />, title: 'Ερωτήσεις ανά Κατηγορία', detail: `10, 25, 50 ή όλες · ${MCQ_TOPIC_CATEGORIES.length} θεματικές ενότητες` },
     { id: 'bookmarks', icon: <Icons.Bookmark filled />, title: 'Σημειωμένες Ερωτήσεις', detail: 'Αποθηκευμένες ερωτήσεις για επανάληψη' },
     { id: 'written', icon: <Icons.ClipboardCheck />, title: 'Προσομοίωση Εξετάσεων', detail: '100 ερωτήσεις · Οι απαντήσεις αποκαλύπτονται μόνο στο τέλος', tileClass: 'mode-tile-exam' },
@@ -3402,7 +3401,7 @@ function McqSelect({ onBack, onStart, onHome, progressSummary, writtenExamSessio
           <h3 id="mini-test-title">{modes.find(mode => mode.id === pickerMode)?.title}</h3>
           <p>Πόσες ερωτήσεις θέλεις να απαντήσεις;</p>
           <div className="mini-test-sizes">
-            {[10, 25, 50, 100].map(count => (
+            {(pickerMode === 'weakness' ? [10, 25, 50, 100, 'all'] : [10, 25, 50, 100]).map(count => (
               <button key={count} type="button" className="results-btn" onClick={() => {
                 setPickerMode(null);
                 onStart(pickerMode, count);
@@ -3689,7 +3688,6 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
   const [locked, setLocked] = useState({});
   const [result, setResult] = useState(null);
   const [retryQuestions, setRetryQuestions] = useState(null);
-  const [reviewWrong, setReviewWrong] = useState(false);
   const optionOrders = useMemo(() => createOptionOrders(questions), [questions]);
 
   const question = questions[currentIdx];
@@ -3713,7 +3711,6 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
     setAnswers({});
     setLocked({});
     setResult(null);
-    setReviewWrong(false);
   };
 
   const backToDSM5Home = () => {
@@ -3723,7 +3720,6 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
     setAnswers({});
     setLocked({});
     setResult(null);
-    setReviewWrong(false);
   };
 
   const lockAnswer = () => {
@@ -3749,7 +3745,7 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
 
   useWindowKeydown(event => {
     if (event.ctrlKey || event.metaKey || event.altKey || isShortcutIgnoredTarget(event.target)) return;
-    if (retryQuestions || result || reviewWrong || !question) return;
+    if (retryQuestions || result || !question) return;
 
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !isLocked) {
       const order = getStoredOptionOrder(question, optionOrders);
@@ -3838,41 +3834,13 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
         setCurrentIdx(index => index - 1);
       }
     },
-    enabled: Boolean(question && !retryQuestions && !result && !reviewWrong),
+    enabled: Boolean(question && !retryQuestions && !result),
   });
 
   const startWrongPractice = () => setRetryQuestions(wrongRows.map(row => ({
     ...row.question, correct: normalizeDSM5CorrectIndex(row.question),
   })));
   if (retryQuestions) return <WrongAnswerPractice questions={retryQuestions} title={`DSM5 · ${sessionLabel}`} onBack={() => setRetryQuestions(null)} />;
-
-  if (reviewWrong) {
-    return (
-      <div className="structured-mcq">
-        <div className="structured-top">
-          <button className="back-link" onClick={() => setReviewWrong(false)}>
-            <Icons.ChevronLeft /> Results
-          </button>
-        </div>
-        <h2 aria-hidden="true">Επανάληψη λανθασμένων απαντήσεων</h2>
-        {wrongRows.length === 0 ? (
-          <div className="structured-card DSM5-empty-note">Δεν υπήρξαν λανθασμένες απαντήσεις σε αυτή τη συνεδρία.</div>
-        ) : (
-          <div className="DSM5-review-list">
-            {wrongRows.map((row, index) => (
-              <div className="DSM5-review-item" key={row.question.id}>
-                {renderQuestion(row.question, row.selected, true, `Review ${index + 1}/${wrongRows.length}`)}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="structured-actions">
-          <button className="nav-btn" onClick={() => setReviewWrong(false)}>Πίσω στα αποτελέσματα</button>
-          <button className="nav-btn primary" onClick={backToDSM5Home}>Μενού DSM5</button>
-        </div>
-      </div>
-    );
-  }
 
   if (!questions.length) {
     return (
@@ -3949,7 +3917,6 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
             </div>
             <div className="modal-actions">
               {wrongRows.length > 0 && <button type="button" className="results-btn primary" onClick={startWrongPractice}>Εξάσκηση μόνο των λαθών ({wrongRows.length})</button>}
-              <button className="results-btn" autoFocus onClick={() => setReviewWrong(true)}>Επανάληψη λανθασμένων απαντήσεων</button>
               <button className="results-btn primary" onClick={backToDSM5Home}>Μενού DSM5</button>
             </div>
           </div>
@@ -4601,11 +4568,9 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   ));
   const [lastBreakdown, setLastBreakdown] = useState(null);
   const [writtenResult, setWrittenResult] = useState(() => historicalExam?.result || null);
-  const [reviewWrittenWrong, setReviewWrittenWrong] = useState(false);
   const [reviewWrittenAll, setReviewWrittenAll] = useState(false);
   const [writtenReviewIndex, setWrittenReviewIndex] = useState(0);
   const [writtenReviewFilter, setWrittenReviewFilter] = useState("all");
-  const [writtenWrongFullItem, setWrittenWrongFullItem] = useState(null);
   const [showWrittenSubmitWarning, setShowWrittenSubmitWarning] = useState(false);
   const [writtenSubmitError, setWrittenSubmitError] = useState(null);
   const [writtenDraftChoice, setWrittenDraftChoice] = useState(() => mode === "written" && Boolean(initialWrittenDraftRef.current) ? "choice" : "active");
@@ -4621,7 +4586,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const [showSimTimer, setShowSimTimer] = useState(true);
   const [retryQuestions, setRetryQuestions] = useState(null);
   const [showCategoryResults, setShowCategoryResults] = useState(false);
-  const [categoryReviewIndex, setCategoryReviewIndex] = useState(null);
   const [showSprintCompleteModal, setShowSprintCompleteModal] = useState(false);
   const [practiceWrittenWrongActive, setPracticeWrittenWrongActive] = useState(false);
   const [showPracticeWrongCompleteModal, setShowPracticeWrongCompleteModal] = useState(false);
@@ -4659,7 +4623,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const categoryRemaining = categoryCycle ? filterCategoryQuestions(categoryCycle.remainingQuestions, progress, onlyUnmastered).length : 0;
   const categoryAllAnswered = mode === "category" && questions.length > 0 && questions.every(question => locked[question.id]);
   const wrongSessionQuestions = categoryCycle
-    ? filterCategoryQuestions(categoryCycle.wrongQuestionIds.map(getQuestionById).filter(Boolean), progress, onlyUnmastered)
+    ? categoryCycle.wrongQuestionIds.map(getQuestionById).filter(Boolean)
     : questions.filter(question => locked[question.id] && answers[question.id] !== undefined && answers[question.id] !== null && !isMcqSelectionCorrect(question, answers[question.id]));
   const prevIdx = currentIdx - 1;
   const nextIdx = currentIdx + 1;
@@ -4693,10 +4657,8 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     setLocked({});
     setLastBreakdown(null);
     setWrittenResult(null);
-    setReviewWrittenWrong(false);
     setReviewWrittenAll(false);
     setWrittenReviewIndex(0);
-    setWrittenWrongFullItem(null);
     setPracticeWrittenWrongActive(true);
     setShowPracticeWrongCompleteModal(false);
     setSessionStats({ correct: 0, incorrect: 0, total: 0, currentStreak: 0, maxStreak: 0, points: 0 });
@@ -5033,30 +4995,16 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const wrongBatchQuestions = categoryResultsVisible
     ? questions.filter(question => locked[question.id] && !isMcqSelectionCorrect(question, answers[question.id]))
     : [];
-  const reviewQuestion = wrongBatchQuestions[categoryReviewIndex];
   const categoryRetryComplete = practice?.finishLabel && questions.length > 0 && questions.every(question => locked[question.id]);
   const categoryResultsHeading = useRef(null);
 
   useEffect(() => {
     if (isActive && categoryResultsVisible && !retryQuestions) categoryResultsHeading.current?.focus({ preventScroll: true });
-  }, [isActive, categoryResultsVisible, categoryReviewIndex, retryQuestions]);
+  }, [isActive, categoryResultsVisible, retryQuestions]);
 
   const showBatchResults = () => {
     setShowCategoryResults(true);
     window.scrollTo(0, 0);
-  };
-
-  const goToCategoryReview = index => {
-    setCategoryReviewIndex(index);
-    setFeedbackMenuOpen(false);
-    setFeedbackCommentOpen(false);
-    setFeedbackStatus(null);
-    setFeedbackCommentText("");
-    window.scrollTo(0, 0);
-  };
-
-  const advanceCategoryReview = () => {
-    goToCategoryReview(categoryReviewIndex + 1 < wrongBatchQuestions.length ? categoryReviewIndex + 1 : null);
   };
 
   // 1–5 and Up/Down pick an option; Enter/Space submit, then advance.
@@ -5068,20 +5016,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
       const advance = isSubmitOrAdvanceKey(event);
       const categoryShortcut = mode === "category" || practice?.finishLabel;
       if (categoryShortcut && advance && event.target instanceof Element && event.target.closest("button, a[href]")) return;
-
-      if (reviewQuestion) {
-        if (event.key === "Escape") {
-          event.preventDefault();
-          goToCategoryReview(null);
-        } else if (advance || event.key === "ArrowRight") {
-          event.preventDefault();
-          if (!event.repeat) advanceCategoryReview();
-        } else if (event.key === "ArrowLeft" && categoryReviewIndex > 0) {
-          event.preventDefault();
-          goToCategoryReview(categoryReviewIndex - 1);
-        }
-        return;
-      }
 
       if (categoryResultsVisible || (mode === "category" && categoryDraftChoice === "choice")) return;
       if ((categoryBatchComplete || categoryRetryComplete) && (advance || event.key === "ArrowRight")) {
@@ -5409,10 +5343,8 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
       setShowWrittenSubmitWarning(false);
       setWrittenSubmitError(null);
       setWrittenResult(result);
-      setReviewWrittenWrong(false);
       setReviewWrittenAll(false);
       setWrittenReviewIndex(0);
-      setWrittenWrongFullItem(null);
 
       try {
         onProgressChange(prev => clearWrittenExamDraft(
@@ -5455,10 +5387,8 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     setAnswers({});
     setLocked({});
     setWrittenResult(null);
-    setReviewWrittenWrong(false);
     setReviewWrittenAll(false);
     setWrittenReviewIndex(0);
-    setWrittenWrongFullItem(null);
     setShowWrittenSubmitWarning(false);
     setWrittenSubmitError(null);
     setWrittenDraftChoice("active");
@@ -5615,25 +5545,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
 
   if (categoryResultsVisible) {
 
-    if (reviewQuestion) {
-      return (
-        <section className="test-container">
-          <h2 ref={categoryResultsHeading} tabIndex={-1}>Λάθος {categoryReviewIndex + 1} από {wrongBatchQuestions.length}</h2>
-          {renderLockedWrittenQuestion({ question: reviewQuestion, selected: answers[reviewQuestion.id] })}
-          <p>Enter, διάστημα ή → για συνέχεια. Esc για επιστροφή στα αποτελέσματα.</p>
-          <div className="results-actions">
-            <button type="button" className="results-btn" onClick={() => goToCategoryReview(null)}>Πίσω στα αποτελέσματα</button>
-            {categoryReviewIndex > 0 && (
-              <button type="button" className="results-btn" onClick={() => goToCategoryReview(categoryReviewIndex - 1)}>Προηγούμενο λάθος</button>
-            )}
-            <button type="button" className="results-btn primary" onClick={advanceCategoryReview}>
-              {categoryReviewIndex + 1 < wrongBatchQuestions.length ? "Επόμενο λάθος" : "Ολοκλήρωση ανασκόπησης"}
-            </button>
-          </div>
-        </section>
-      );
-    }
-
     return (
       <section className="results written-results category-cycle-complete">
         <h2 ref={categoryResultsHeading} tabIndex={-1}>{sessionTitle}</h2>
@@ -5652,10 +5563,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
               Συνέχεια με έως {count} ερωτήσεις
             </button>
           ))}
-          {wrongBatchQuestions.length > 0 && (
-            <button type="button" className="results-btn" onClick={() => goToCategoryReview(0)}>Ανασκόπηση λαθών ({wrongBatchQuestions.length})</button>
-          )}
-          {categoryCycleComplete && wrongSessionQuestions.length > 0 && (
+          {wrongSessionQuestions.length > 0 && (
             <button type="button" className="results-btn" onClick={() => setRetryQuestions(wrongSessionQuestions)}>Εξάσκηση μόνο των λαθών ({wrongSessionQuestions.length})</button>
           )}
         </div>
@@ -5753,7 +5661,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   if (mode === "written" && writtenResult && reviewWrittenAll) {
     const allReviewItems = writtenResult.items || [];
     const filteredReviewItems = allReviewItems.filter(item => {
-      if (writtenReviewFilter === "wrong") return item.selected !== item.question.correct && item.selected !== undefined && item.selected !== null;
       if (writtenReviewFilter === "correct") return item.selected === item.question.correct;
       if (writtenReviewFilter === "unanswered") return item.selected === undefined || item.selected === null;
       if (writtenReviewFilter === "bookmarked") return Boolean(progress?.bookmarks?.[item.question.id] || progress?.bookmarks?.[String(item.question.id)]);
@@ -5796,13 +5703,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
             onClick={() => { setWrittenReviewFilter("all"); setWrittenReviewIndex(0); }}
           >
             Όλες ({allReviewItems.length})
-          </button>
-          <button
-            type="button"
-            className={`review-filter-pill ${writtenReviewFilter === "wrong" ? "active" : ""}`}
-            onClick={() => { setWrittenReviewFilter("wrong"); setWrittenReviewIndex(0); }}
-          >
-            <Icons.X /> Λάθη ({writtenResult.wrong})
           </button>
           <button
             type="button"
@@ -5905,100 +5805,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     );
   }
 
-  if (mode === "written" && writtenResult && reviewWrittenWrong) {
-    if (writtenWrongFullItem) {
-      return (
-        <div className="test-container written-review">
-          <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 24 }}>
-            <button
-              className="back-link"
-              style={{ marginBottom: 0 }}
-              onClick={() => {
-                setWrittenWrongFullItem(null);
-                setFeedbackMenuOpen(false);
-                setFeedbackStatus(null);
-                setFeedbackCommentOpen(false);
-                setFeedbackCommentText("");
-              }}
-            >
-              <Icons.ChevronLeft /> Wrong answer review
-            </button>
-          </div>
-          {renderLockedWrittenQuestion(writtenWrongFullItem)}
-        </div>
-      );
-    }
-
-    return (
-      <div className="test-container written-review">
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10, marginBottom: 24 }}>
-          <button className="back-link" style={{ marginBottom: 0 }} onClick={() => setReviewWrittenWrong(false)}>
-            <Icons.ChevronLeft /> Results
-          </button>
-        </div>
-        <h2>Επανάληψη λανθασμένων απαντήσεων</h2>
-        {writtenResult.wrongItems.length === 0 ? (
-          <div className="explanation-box">
-            <strong>Δεν υπήρξαν λανθασμένες απαντήσεις</strong>
-            Όλες οι απαντημένες ερωτήσεις σε αυτή την προσομοίωση ήταν σωστές.
-          </div>
-        ) : (
-          <div className="wrong-answer-list">
-            {writtenResult.wrongItems.map((item, index) => {
-              const question = item.question;
-              const examLesson = getQuestionExamLesson(question);
-              const subtopic = firstQuestionField(question, ["subtopic", "subTopic", "sub_topic"]);
-              return (
-                <div className="wrong-answer-card" key={question.id}>
-                  <div className="wrong-answer-topline">
-                    <span>Ερώτηση {index + 1}</span>
-                    <span>Bank ID {question.id}</span>
-                    <button
-                      type="button"
-                      className="wrong-full-btn"
-                      onClick={() => {
-                        setWrittenWrongFullItem(item);
-                        setFeedbackMenuOpen(false);
-                        setFeedbackStatus(null);
-                        setFeedbackCommentOpen(false);
-                        setFeedbackCommentText("");
-                      }}
-                    >
-                      Full question
-                    </button>
-                  </div>
-                  <div className="wrong-question-stem">{getMcqStem(question)}</div>
-                  <div className="written-answer-row incorrect">
-                    <strong>Η απάντησή σου</strong>
-                    <span>{getDisplayedOptionLetter(question, item.selected, optionOrders)}. {question.options[item.selected]}</span>
-                  </div>
-                  <div className="written-answer-row correct">
-                    <strong>Σωστή απάντηση</strong>
-                    <span>{getDisplayedOptionLetter(question, question.correct, optionOrders)}. {question.options[question.correct]}</span>
-                  </div>
-                  <div className="written-meta-row">
-                    <span className="meta-pill">{getQuestionTopic(question)}</span>
-                    {subtopic && <span className="meta-pill">{subtopic}</span>}
-                  </div>
-                  <div className="explanation-box">
-                    <strong>Επεξήγηση</strong>
-                    {question.explanation}
-                  </div>
-                  {examLesson && (
-                    <div className="explanation-box exam-lesson">
-                      <strong>Τι κρατάμε</strong>
-                      {examLesson}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    );
-  }
-
   if (mode === "written" && writtenResult) {
     return (
       <div className="results written-results">
@@ -6095,9 +5901,6 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
             }}
           >
             📋 Προβολή όλων των απαντήσεων
-          </button>
-          <button className="results-btn" onClick={() => setReviewWrittenWrong(true)} disabled={writtenResult.wrongItems.length === 0}>
-            🔍 Ανασκόπηση λαθών
           </button>
           <button className="results-btn" onClick={restartWrittenExam}>
             🔄 Νέα προσομοίωση
@@ -8681,7 +8484,7 @@ export default function App() {
   const retainedMcqTopic = screen === "mcq" ? selectedMcqTopic : pausedMcq?.topic || null;
   const retainedMcqReviewId = screen === "mcq" ? historicalSessionId : pausedMcq?.reviewId || null;
   const retainedCountParam = new URLSearchParams(screen === "mcq" ? location.search : pausedMcq?.path?.split('?')[1]).get('count');
-  const retainedPracticeSize = [10, 25, 50, 100].includes(Number(retainedCountParam)) ? Number(retainedCountParam) : WEAKNESS_SESSION_SIZE;
+  const retainedPracticeSize = retainedCountParam === "all" ? "all" : [10, 25, 50, 100].includes(Number(retainedCountParam)) ? Number(retainedCountParam) : WEAKNESS_SESSION_SIZE;
   const mcqSessionVisible = screen === "mcq" && Boolean(testMode);
   const handleThemePreferenceChange = useCallback((nextTheme) => {
     const normalized = normalizeThemePreference(nextTheme);
