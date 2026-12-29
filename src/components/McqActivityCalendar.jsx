@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useMcqCheckpoint } from '../lib/useMcqCheckpoint.js'
 import WrongAnswerPractice from './WrongAnswerPractice.jsx'
 import { Icons } from './Icons.jsx'
 import {
@@ -98,7 +99,12 @@ export function McqActivityCalendar({ profileId, progress, loadRemote, onOpenDay
 }
 
 export function McqActivityDay({ date, profileId, progress, loadRemote, getQuestion, onRecordAnswer, onBack, bankReady = true }) {
-  const [reviewing, setReviewing] = useState(false)
+  const [saved, saveSession] = useMcqCheckpoint(`activity:${date}`)
+  const [reviewIds, setReviewIds] = useState(() => saved?.ids || null)
+  const openReview = ids => {
+    saveSession(ids ? { ids } : null)
+    setReviewIds(ids)
+  }
   const { attempts, status } = useMonthActivity({ profileId, month: date.slice(0, 7), progress, loadRemote })
   const daily = useMemo(() => attemptsOnDay(attempts, date), [attempts, date])
   const wrong = useMemo(() => bankReady ? distinctWrongQuestions(daily, getQuestion) : [], [daily, getQuestion, bankReady])
@@ -106,12 +112,12 @@ export function McqActivityDay({ date, profileId, progress, loadRemote, getQuest
   const wrongCount = daily.length - correctCount
   const modes = useMemo(() => dayModeCounts(daily), [daily])
 
-  if (reviewing) return <WrongAnswerPractice
+  if (reviewIds && bankReady) return <WrongAnswerPractice
       key={date}
-      questions={wrong}
+      questions={reviewIds.map(getQuestion).filter(Boolean)}
       title={dayLabel(date)}
       isActive
-      onBack={() => setReviewing(false)}
+      onBack={() => openReview(null)}
       backLabel="Επιστροφή στα αποτελέσματα ημέρας"
       onAnswer={(question, selection, meta) => onRecordAnswer(question, selection, meta)}
     />;
@@ -136,7 +142,7 @@ export function McqActivityDay({ date, profileId, progress, loadRemote, getQuest
           ? <div className="activity-mode-list">{modes.map(([mode, count]) => <div key={mode}><span>{modeNames[mode] || mode}</span><strong>{count}</strong></div>)}</div>
           : <p className="muted">Δεν υπάρχουν καταγεγραμμένες απαντήσεις για αυτή την ημέρα.</p>}
         <button type="button" className="btn btn-primary activity-review-button"
-          disabled={!bankReady || !wrong.length} onClick={() => setReviewing(true)}>
+          disabled={!bankReady || !wrong.length} onClick={() => openReview(wrong.map(question => question.id))}>
           {bankReady ? `Επανάληψη λαθών (${wrong.length})` : 'Φόρτωση τράπεζας MCQ…'}
         </button>
         {wrongCount > wrong.length && <p className="muted activity-footnote">

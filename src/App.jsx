@@ -16,6 +16,7 @@ import { McqActivityCalendar, McqActivityDay } from "./components/McqActivityCal
 import { remoteAttemptToRecord } from "./progressPersistence.mjs";
 import SupportWidget from "./components/SupportWidget.jsx";
 import Cyp450Tables from "./components/Cyp450Tables.jsx";
+import { McqDraftProfile, useMcqCheckpoint } from "./lib/useMcqCheckpoint.js";
 import { useTheme } from "./lib/useTheme.js";
 import { loadStudyPosition, saveStudyPosition, clearStudyPosition } from "./lib/studyPosition.js";
 import { eligibleTopicQuestions, getTopicCycle, recordTopicCoverage, startNextTopicCycle } from "./lib/topicCycles.mjs";
@@ -2116,22 +2117,6 @@ function createDailyChallenge(progress, dateKey = getLocalDateKey(), qualitySign
   };
 }
 
-function ensureDailyChallenge(progress, dateKey = getLocalDateKey(), qualitySignals = {}) {
-  const challenge = createDailyChallenge(progress, dateKey, qualitySignals);
-
-  return {
-    progress: {
-      ...progress,
-      dailyChallenges: {
-        ...(progress.dailyChallenges || {}),
-        [dateKey]: challenge,
-      },
-      updatedAt: new Date().toISOString(),
-    },
-    challenge,
-  };
-}
-
 function selectBookmarkedQuestions(progress, allQuestions = QUESTIONS) {
   const bookmarks = progress?.bookmarks || {};
   return allQuestions.filter(question => Boolean(bookmarks[question.id] || bookmarks[String(question.id)]));
@@ -3685,16 +3670,24 @@ function buildDSM5Session(sourceType, chapter = null, dsm5trSelfExamQuestions = 
   return sourceType === "random" ? shuffleItems(eligibleQuestions) : eligibleQuestions;
 }
 
-function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questionBank: dsm5trSelfExamQuestions }) {
+function DSM5McqMode({ isActive, onBack, onHome, chapters: dsm5trSelfExamChapters, questionBank: dsm5trSelfExamQuestions }) {
+  const [saved, saveSession] = useMcqCheckpoint("dsm5");
   const totalDSM5Questions = dsm5trSelfExamQuestions.length;
-  const [sessionLabel, setSessionLabel] = useState("");
-  const [questions, setQuestions] = useState([]);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [locked, setLocked] = useState({});
-  const [result, setResult] = useState(null);
-  const [retryQuestions, setRetryQuestions] = useState(null);
-  const optionOrders = useMemo(() => createOptionOrders(questions), [questions]);
+  const [sessionLabel, setSessionLabel] = useState(() => saved?.sessionLabel ?? "");
+  const [questions, setQuestions] = useState(() => {
+    const byId = new Map(dsm5trSelfExamQuestions.map(item => [item.id, item]));
+    return (saved?.questionIds || []).map(id => byId.get(id)).filter(Boolean);
+  });
+  const [currentIdx, setCurrentIdx] = useState(() => saved?.currentIdx ?? 0);
+  const [answers, setAnswers] = useState(() => saved?.answers ?? {});
+  const [locked, setLocked] = useState(() => saved?.locked ?? {});
+  const [result, setResult] = useState(() => saved?.result ?? null);
+  const [retryQuestions, setRetryQuestions] = useState(() => saved?.retryQuestions ?? null);
+  const [optionOrders, setOptionOrders] = useState(() => saved?.optionOrders || {});
+
+  useEffect(() => {
+    saveSession(questions.length ? { optionOrders, sessionLabel, questionIds: questions.map(item => item.id), currentIdx, answers, locked, result, retryQuestions } : null);
+  }, [saveSession, optionOrders, sessionLabel, questions, currentIdx, answers, locked, result, retryQuestions]);
 
   const question = questions[currentIdx];
   const selected = question ? answers[question.id] : undefined;
@@ -3713,6 +3706,7 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
     const nextQuestions = buildDSM5Session(sourceType, chapter, dsm5trSelfExamQuestions);
     setSessionLabel(sourceType === "random" ? "Random" : `Chapter ${chapter.chapter}: ${chapter.title}`);
     setQuestions(nextQuestions);
+    setOptionOrders(createOptionOrders(nextQuestions));
     setCurrentIdx(0);
     setAnswers({});
     setLocked({});
@@ -3740,7 +3734,7 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
         return { question: item, selected: chosen, answered: true, correct };
       });
       const correct = rows.filter(row => row.correct).length;
-      setResult({ rows, total: rows.length, correct, wrong: rows.length - correct });
+      setResult({ total: rows.length, correct, wrong: rows.length - correct });
     }
   };
 
@@ -3751,7 +3745,7 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
 
   useWindowKeydown(event => {
     if (event.ctrlKey || event.metaKey || event.altKey || isShortcutIgnoredTarget(event.target)) return;
-    if (retryQuestions || result || !question) return;
+    if (!isActive || retryQuestions || result || !question) return;
 
     if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !isLocked) {
       const order = getStoredOptionOrder(question, optionOrders);
@@ -3840,13 +3834,13 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
         setCurrentIdx(index => index - 1);
       }
     },
-    enabled: Boolean(question && !retryQuestions && !result),
+    enabled: Boolean(isActive && question && !retryQuestions && !result),
   });
 
   const startWrongPractice = () => setRetryQuestions(wrongRows.map(row => ({
     ...row.question, correct: normalizeDSM5CorrectIndex(row.question),
   })));
-  if (retryQuestions) return <WrongAnswerPractice questions={retryQuestions} title={`DSM5 · ${sessionLabel}`} onBack={() => setRetryQuestions(null)} />;
+  if (retryQuestions) return <WrongAnswerPractice isActive={isActive} questions={retryQuestions} title={`DSM5 · ${sessionLabel}`} onFresh={() => { setRetryQuestions(null); backToDSM5Home(); }} onBack={() => setRetryQuestions(null)} />;
 
   if (!questions.length) {
     return (
@@ -3923,7 +3917,7 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
             </div>
             <div className="modal-actions">
               {wrongRows.length > 0 && <button type="button" className="results-btn primary" onClick={startWrongPractice}>Εξάσκηση μόνο των λαθών ({wrongRows.length})</button>}
-              <button className="results-btn primary" onClick={backToDSM5Home}>Μενού DSM5</button>
+              <button className="results-btn primary" onClick={backToDSM5Home}>Νέα συνεδρία DSM5</button>
             </div>
           </div>
         </div>
@@ -3932,8 +3926,9 @@ function DSM5McqMode({ onBack, onHome, chapters: dsm5trSelfExamChapters, questio
   );
 }
 
-function McqVignetteMode({ progress, onProgressChange, onBack, onHome, vignettes: mcqVignettes }) {
-  const [selectedVignetteId, setSelectedVignetteId] = useState(null);
+function McqVignetteMode({ isActive, progress, onProgressChange, onBack, onHome, vignettes: mcqVignettes }) {
+  const [saved, saveSession] = useMcqCheckpoint("vignettes");
+  const [selectedVignetteId, setSelectedVignetteId] = useState(() => saved?.selectedVignetteId ?? null);
   const availableVignettes = useMemo(() => mcqVignettes.filter(Boolean), []);
   const vignette = useMemo(
     () => availableVignettes.find(item => item.id === selectedVignetteId) || availableVignettes[0],
@@ -3941,16 +3936,20 @@ function McqVignetteMode({ progress, onProgressChange, onBack, onHome, vignettes
   );
   const vignetteLabel = getVignetteLabel(vignette);
   const completedVignettes = progress?.vignettes?.completed || {};
-  const optionOrders = useMemo(() => createOptionOrders(vignette.questions), [vignette.id]);
-  const [started, setStarted] = useState(false);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [answers, setAnswers] = useState({});
-  const [locked, setLocked] = useState({});
-  const [chosen, setChosen] = useState({});
-  const [retryQuestions, setRetryQuestions] = useState(null);
-  const [result, setResult] = useState(null);
+  const optionOrders = useMemo(() => createOptionOrders(vignette.questions, saved?.selectedVignetteId === vignette.id ? saved.optionOrders : {}), [vignette.id, saved]);
+  const [started, setStarted] = useState(() => saved?.started ?? false);
+  const [currentIdx, setCurrentIdx] = useState(() => saved?.currentIdx ?? 0);
+  const [answers, setAnswers] = useState(() => saved?.answers ?? {});
+  const [locked, setLocked] = useState(() => saved?.locked ?? {});
+  const [chosen, setChosen] = useState(() => saved?.chosen ?? {});
+  const [retryQuestions, setRetryQuestions] = useState(() => saved?.retryQuestions ?? null);
+  const [result, setResult] = useState(() => saved?.result ?? null);
   const [reviewIdx, setReviewIdx] = useState(null);
   const [showVignette, setShowVignette] = useState(false);
+  useEffect(() => {
+    saveSession({ optionOrders, selectedVignetteId, started, currentIdx, answers, locked, chosen, retryQuestions, result });
+  }, [saveSession, optionOrders, selectedVignetteId, started, currentIdx, answers, locked, chosen, retryQuestions, result]);
+
   const question = vignette.questions[currentIdx];
   const selected = answers[question.id] || [];
   const isLocked = Boolean(locked[question.id]);
@@ -4042,7 +4041,7 @@ function McqVignetteMode({ progress, onProgressChange, onBack, onHome, vignettes
   };
 
   const wrongVignetteQuestions = vignette.questions.filter(item => locked[item.id] && !sameSelection(answers[item.id] || [], item.correct));
-  if (retryQuestions) return <WrongAnswerPractice questions={retryQuestions} title={vignetteLabel} context={vignette.vignette} onBack={() => setRetryQuestions(null)} />;
+  if (retryQuestions) return <WrongAnswerPractice isActive={isActive} questions={retryQuestions} title={vignetteLabel} context={vignette.vignette} onFresh={() => { setRetryQuestions(null); resetVignette(); }} onBack={() => setRetryQuestions(null)} />;
 
   if (!selectedVignetteId) {
     return (
@@ -4296,7 +4295,7 @@ function McqVignetteMode({ progress, onProgressChange, onBack, onHome, vignettes
                     <Icons.Lock /> Καταχώρηση
                   </button>
                 )}
-                {currentIdx === vignette.questions.length - 1 && hasDeferredAnswers && (
+                {(vignette.questions.every(item => locked[item.id]) || (currentIdx === vignette.questions.length - 1 && hasDeferredAnswers)) && (
                   <button className="nav-btn primary" onClick={buildVignetteResult}>
                     Submit
                   </button>
@@ -4315,15 +4314,20 @@ function McqVignetteMode({ progress, onProgressChange, onBack, onHome, vignettes
   );
 }
 
-function McqMatchingMode({ onBack, onHome, matchingSets: mcqMatchingSets }) {
+function McqMatchingMode({ isActive, onBack, onHome, matchingSets: mcqMatchingSets }) {
+  const [saved, saveSession] = useMcqCheckpoint("matching");
   const availableSets = useMemo(() => getAvailableMatchingSets(mcqMatchingSets), [mcqMatchingSets]);
-  const [matchingSet, setMatchingSet] = useState(null);
-  const displayChoices = useMemo(() => shuffleItems(matchingSet?.choices || []), [matchingSet?.id]);
-  const [showSetMenu, setShowSetMenu] = useState(true);
-  const [currentIdx, setCurrentIdx] = useState(0);
-  const [retryQuestions, setRetryQuestions] = useState(null);
-  const [answers, setAnswers] = useState({});
-  const [locked, setLocked] = useState({});
+  const [matchingSet, setMatchingSet] = useState(() => availableSets.find(set => set.id === saved?.setId) || null);
+  const displayChoices = useMemo(() => matchingSet && saved?.setId === matchingSet.id ? saved.displayChoices : shuffleItems(matchingSet?.choices || []), [matchingSet, saved]);
+  const [showSetMenu, setShowSetMenu] = useState(() => saved?.showSetMenu ?? true);
+  const [currentIdx, setCurrentIdx] = useState(() => saved?.currentIdx ?? 0);
+  const [retryQuestions, setRetryQuestions] = useState(() => saved?.retryQuestions ?? null);
+  const [answers, setAnswers] = useState(() => saved?.answers ?? {});
+  const [locked, setLocked] = useState(() => saved?.locked ?? {});
+  useEffect(() => {
+    saveSession(showSetMenu ? null : { displayChoices, setId: matchingSet.id, showSetMenu, currentIdx, retryQuestions, answers, locked });
+  }, [saveSession, displayChoices, matchingSet, showSetMenu, currentIdx, retryQuestions, answers, locked]);
+
   const item = matchingSet?.items?.[currentIdx];
   const selected = item ? (answers[item.id] || []) : [];
   const isLocked = item ? Boolean(locked[item.id]) : false;
@@ -4364,7 +4368,7 @@ function McqMatchingMode({ onBack, onHome, matchingSets: mcqMatchingSets }) {
     ...item, stem: item.prompt, options: matchingSet.choices.map(choice => choice.label),
     correct: item.correct.map(id => matchingSet.choices.findIndex(choice => choice.id === id)),
   })));
-  if (retryQuestions) return <WrongAnswerPractice questions={retryQuestions} title={matchingSet.title} context={matchingSet.instructions} onBack={() => setRetryQuestions(null)} />;
+  if (retryQuestions) return <WrongAnswerPractice isActive={isActive} questions={retryQuestions} title={matchingSet.title} context={matchingSet.instructions} onFresh={() => { setRetryQuestions(null); goToRandomMatchingSet(); }} onBack={() => setRetryQuestions(null)} />;
 
   if (!availableSets.length) {
     return (
@@ -4461,6 +4465,13 @@ function McqMatchingMode({ onBack, onHome, matchingSets: mcqMatchingSets }) {
         </div>
         <p className="structured-instruction">{matchingSet.instructions}</p>
       </div>
+      {matchingSet.items.every(entry => locked[entry.id]) && (
+        <section aria-label="Αποτελέσματα αντιστοίχισης">
+          <h2>Η συνεδρία ολοκληρώθηκε</h2>
+          <p>{matchingSet.items.length - wrongMatchingItems.length}/{matchingSet.items.length}</p>
+          <button type="button" className="results-btn" onClick={() => startMatchingSet(matchingSet)}>Νέα συνεδρία</button>
+        </section>
+      )}
       {wrongMatchingItems.length > 0 && <button type="button" className="results-btn" onClick={startWrongPractice}>Εξάσκηση μόνο των λαθών ({wrongMatchingItems.length})</button>}
       <div className="sticky-choices">
         {renderChoices(true)}
@@ -4486,7 +4497,7 @@ function McqMatchingMode({ onBack, onHome, matchingSets: mcqMatchingSets }) {
                 <Icons.Lock /> Καταχώρηση
               </button>
             )}
-            {isLocked && currentIdx === matchingSet.items.length - 1 ? (
+            {matchingSet.items.every(entry => locked[entry.id]) ? (
               <button className="nav-btn primary" onClick={goToRandomMatchingSet}>
                 Επόμενο σετ <Icons.ChevronRight />
               </button>
@@ -4513,13 +4524,13 @@ export function McqPracticeProvider({ children, progress, onProgressChange }) {
   return <McqPracticeContext.Provider value={value}>{children}</McqPracticeContext.Provider>;
 }
 
-function ClassicWrongAnswerPractice({ questions, title, context, onBack, onAnswer, progress, onProgressChange, isActive = true, backLabel = 'Επιστροφή στο αρχικό τεστ', finishLabel = null }) {
+function ClassicWrongAnswerPractice({ questions, title, checkpointScope = `retry:${title}`, context, onBack, onFresh, onAnswer, progress, onProgressChange, isActive = true, backLabel = 'Επιστροφή στο αρχικό τεστ', finishLabel = null }) {
   const sessionQuestions = useMemo(() => questions.map(question => ({
     ...question,
     stem: question.stem || question.question || question.prompt,
     explanation: question.explanation || question.answer,
   })), [questions]);
-  const practice = useMemo(() => ({ title, context, backLabel, finishLabel, onAnswer }), [title, context, backLabel, finishLabel, onAnswer]);
+  const practice = useMemo(() => ({ title, checkpointScope, context, backLabel, finishLabel, onFresh, onAnswer }), [title, checkpointScope, context, backLabel, finishLabel, onFresh, onAnswer]);
   return <McqTest mode="weakness" sessionQuestions={sessionQuestions} progress={progress}
     onProgressChange={onProgressChange} onBack={onBack} onHome={onBack} isActive={isActive} practice={practice} />;
 }
@@ -4530,24 +4541,39 @@ function isMcqSelectionCorrect(question, selection) {
   return values.length === question.correct.length && question.correct.every(index => values.includes(index));
 }
 
-function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack, onHome, sessionQuestions = null, sessionTitle = null, isActive = true, sprintSize = SPRINT_SESSION_SIZE, practiceSize = WEAKNESS_SESSION_SIZE, historicalExam = null, practice = null, onlyUnmastered = false, onMcqMenu, onOpenWholeCategory }) {
+function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack, onHome, sessionQuestions = null, sessionTitle = null, isActive = true, sprintSize = SPRINT_SESSION_SIZE, practiceSize = WEAKNESS_SESSION_SIZE, historicalExam = null, practice = null, onlyUnmastered = false, onMcqMenu, onOpenWholeCategory, onStartLiveExam }) {
+  const checkpointScope = practice?.checkpointScope || [mode, sessionTitle, historicalExam?.id, sprintSize, practiceSize, onlyUnmastered].join(":");
+  const [stored, saveCheckpoint] = useMcqCheckpoint(checkpointScope);
+  const sourceExam = historicalExam || (stored?.examId && progress.writtenExamSessions?.find(session => session.id === stored.examId));
+  const staleExam = mode === "written" && (!sourceExam?.result ||
+    (!historicalExam && progress.writtenExamDraft && progress.writtenExamDraft.sessionId !== stored?.examId));
+  const saved = staleExam || (mode === "daily" && stored?.day !== getLocalDateKey()) ? null : stored;
   const initialHistoryRef = useRef(historicalExam);
   const sprintSizeRef = useRef(sprintSize);
   const initialWrittenDraftRef = useRef(mode === "written" && !historicalExam ? getWrittenExamDraft(progress) : null);
   const initialWrittenQuestionsRef = useRef(initialWrittenDraftRef.current ? getWrittenExamDraftQuestions(initialWrittenDraftRef.current) : null);
   const initialCategoryDraftRef = useRef(mode === "category" && sessionTitle ? getCategoryDraft(progress, sessionTitle, onlyUnmastered) : null);
   const initialCategoryQuestionsRef = useRef(initialCategoryDraftRef.current ? getCategoryDraftQuestions(initialCategoryDraftRef.current) : null);
-  const initialSessionQuestionsRef = useRef(
-    historicalExam
+  const [dailyChallenge] = useState(() => mode === "daily" ? createDailyChallenge(progress, getLocalDateKey(), qualitySignals) : null);
+  const [initialQuestions] = useState(() => {
+    if (saved?.questionIds?.length) {
+      const writtenItems = sourceExam?.result?.items;
+      const source = practice ? sessionQuestions : writtenItems ? writtenItems.map(item => item.question) : QUESTIONS;
+      const byId = new Map(source.map(item => [String(item.id), item]));
+      const restored = saved.questionIds.map(id => byId.get(String(id)));
+      if (restored.every(Boolean)) return restored;
+    }
+    if (dailyChallenge) return dailyChallenge.questionIds.map(getQuestionById).filter(Boolean);
+    return historicalExam
       ? historicalExam.result.items.map(item => item.question)
       : initialWrittenQuestionsRef.current?.length
       ? initialWrittenQuestionsRef.current
       : initialCategoryQuestionsRef.current?.length
         ? initialCategoryQuestionsRef.current
         : (Array.isArray(sessionQuestions) ? sessionQuestions : (mode === "sprint" ? selectSprintQuestions(progress, sprintSize, qualitySignals) : getSessionQuestions(mode, progress, qualitySignals, practiceSize)))
-  );
+  });
   const sessionIdRef = useRef(
-    initialWrittenDraftRef.current?.sessionId ||
+    saved?.sessionId || initialWrittenDraftRef.current?.sessionId ||
     initialCategoryDraftRef.current?.sessionId ||
     `${mode}-${Date.now()}-${Math.random().toString(16).slice(2)}`
   );
@@ -4557,29 +4583,29 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const categoryStartedAtRef = useRef(initialCategoryDraftRef.current?.startedAt || new Date(startedAtRef.current).toISOString());
   const questionViewEffectKeyRef = useRef(null);
   const explanationRef = useRef(null);
-  const [questions, setQuestions] = useState(() => initialSessionQuestionsRef.current);
+  const [questions, setQuestions] = useState(() => initialQuestions);
   const [optionOrders, setOptionOrders] = useState(() => createOptionOrders(
-    initialSessionQuestionsRef.current,
-    historicalExam?.optionOrders || initialWrittenDraftRef.current?.optionOrders || initialCategoryDraftRef.current?.optionOrders || {}
+    initialQuestions,
+    saved?.optionOrders || historicalExam?.optionOrders || initialWrittenDraftRef.current?.optionOrders || initialCategoryDraftRef.current?.optionOrders || {}
   ));
   const [currentIdx, setCurrentIdx] = useState(() =>
-    initialWrittenDraftRef.current?.currentIdx ?? initialCategoryDraftRef.current?.currentIdx ?? 0
+    saved?.currentIdx ?? initialWrittenDraftRef.current?.currentIdx ?? initialCategoryDraftRef.current?.currentIdx ?? 0
   );
   const [optionCursor, setOptionCursor] = useState(null);
   const [answers, setAnswers] = useState(() =>
-    initialWrittenDraftRef.current?.answers || initialCategoryDraftRef.current?.answers || {}
+    saved?.answers || initialWrittenDraftRef.current?.answers || initialCategoryDraftRef.current?.answers || {}
   );
-  const [locked, setLocked] = useState(() => Object.fromEntries(
+  const [locked, setLocked] = useState(() => saved?.locked || Object.fromEntries(
     (initialCategoryDraftRef.current?.lockedQuestionIds || []).map(questionId => [String(questionId), true])
   ));
   const [lastBreakdown, setLastBreakdown] = useState(null);
-  const [writtenResult, setWrittenResult] = useState(() => historicalExam?.result || null);
+  const [writtenResult, setWrittenResult] = useState(() => saved?.practiceWrittenWrongActive ? null : (saved?.examId && sourceExam?.result) || historicalExam?.result || null);
   const [reviewWrittenAll, setReviewWrittenAll] = useState(false);
   const [writtenReviewIndex, setWrittenReviewIndex] = useState(0);
   const [writtenReviewFilter, setWrittenReviewFilter] = useState("all");
   const [showWrittenSubmitWarning, setShowWrittenSubmitWarning] = useState(false);
   const [writtenSubmitError, setWrittenSubmitError] = useState(null);
-  const [writtenDraftChoice, setWrittenDraftChoice] = useState(() => mode === "written" && Boolean(initialWrittenDraftRef.current) ? "choice" : "active");
+  const [writtenDraftChoice, setWrittenDraftChoice] = useState(() => mode === "written" && !saved?.practiceWrittenWrongActive && Boolean(initialWrittenDraftRef.current) ? "choice" : "active");
   const [categoryDraftChoice, setCategoryDraftChoice] = useState(() =>
     mode === "category" ? "choice" : "active"
   );
@@ -4590,19 +4616,20 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const [showMobileSimTray, setShowMobileSimTray] = useState(false);
   const [simSeconds, setSimSeconds] = useState(0);
   const [showSimTimer, setShowSimTimer] = useState(true);
-  const [retryQuestions, setRetryQuestions] = useState(null);
+  const [retryQuestions, setRetryQuestions] = useState(() => saved?.retryIds?.map(getQuestionById).filter(Boolean) || null);
   const [showCategoryResults, setShowCategoryResults] = useState(false);
-  const [showSprintCompleteModal, setShowSprintCompleteModal] = useState(false);
-  const [practiceWrittenWrongActive, setPracticeWrittenWrongActive] = useState(false);
-  const [showPracticeWrongCompleteModal, setShowPracticeWrongCompleteModal] = useState(false);
-  const savedWrittenResultRef = useRef(null);
-  const savedWrittenOrdersRef = useRef(null);
+  const [showSprintCompleteModal, setShowSprintCompleteModal] = useState(() => saved?.showSprintCompleteModal || false);
+  const [practiceWrittenWrongActive, setPracticeWrittenWrongActive] = useState(() => saved?.practiceWrittenWrongActive || false);
+  const [showPracticeWrongCompleteModal, setShowPracticeWrongCompleteModal] = useState(() => saved?.showPracticeWrongCompleteModal || false);
+  const sourceExamIdRef = useRef(saved?.examId || historicalExam?.id);
+  const savedWrittenResultRef = useRef(saved?.practiceWrittenWrongActive ? sourceExam?.result : null);
+  const savedWrittenOrdersRef = useRef(saved?.practiceWrittenWrongActive ? sourceExam?.optionOrders : null);
   const [feedbackMenuOpen, setFeedbackMenuOpen] = useState(false);
   const [feedbackStatus, setFeedbackStatus] = useState(null);
   const [feedbackSavingType, setFeedbackSavingType] = useState(null);
   const [feedbackCommentOpen, setFeedbackCommentOpen] = useState(false);
   const [feedbackCommentText, setFeedbackCommentText] = useState("");
-  const [sessionStats, setSessionStats] = useState(() => initialCategoryDraftRef.current?.sessionStats || {
+  const [sessionStats, setSessionStats] = useState(() => saved?.sessionStats || initialCategoryDraftRef.current?.sessionStats || {
     correct: 0,
     incorrect: 0,
     total: 0,
@@ -4610,6 +4637,26 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     maxStreak: 0,
     points: 0,
   });
+  useEffect(() => {
+    const retryIds = retryQuestions?.map(item => item.id);
+    // Category and written exam drafts already have their own resume flows.
+    if (mode === "category") {
+      saveCheckpoint(retryIds ? { retryIds } : null);
+      return;
+    }
+    if (!questions.length || (mode === "written" && !practiceWrittenWrongActive && !writtenResult)) {
+      saveCheckpoint(null);
+      return;
+    }
+    saveCheckpoint({
+      questionIds: questions.map(item => item.id), optionOrders, currentIdx, answers, locked, sessionStats,
+      sessionId: sessionIdRef.current, day: getLocalDateKey(), retryIds, showSprintCompleteModal,
+      examId: mode === "written" ? sourceExamIdRef.current || sessionIdRef.current : undefined,
+      practiceWrittenWrongActive, showPracticeWrongCompleteModal,
+    });
+  }, [saveCheckpoint, mode, questions, optionOrders, currentIdx, answers, locked, sessionStats,
+    retryQuestions, showSprintCompleteModal, writtenResult, practiceWrittenWrongActive, showPracticeWrongCompleteModal]);
+
   const q = questions[currentIdx];
   const totalQ = questions.length;
   const selected = answers[q?.id];
@@ -4643,6 +4690,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const modeTitle = practice?.title || (practiceWrittenWrongActive
     ? "Εξάσκηση Λαθών Προσομοίωσης"
     : {
+        bookmarks: "Σημειωμένες Ερωτήσεις",
         daily: "Αδύναμα Θέματα",
         random: "Τυχαία Θέματα",
         sprint: "Mini-test",
@@ -4654,6 +4702,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const startPracticeWrittenWrong = useCallback(() => {
     if (!writtenResult?.wrongItems?.length) return;
     const wrongQuestions = writtenResult.wrongItems.map(item => item.question);
+    sourceExamIdRef.current ||= sessionIdRef.current;
     savedWrittenResultRef.current = writtenResult;
     savedWrittenOrdersRef.current = optionOrders;
     sessionIdRef.current = `written-wrong-${Date.now()}`;
@@ -4731,7 +4780,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   }, [buildCurrentCategoryDraft, mode, onProgressChange, sessionTitle]);
 
   const goToWrittenIndex = useCallback((index) => {
-    if (mode !== "written") {
+    if (mode !== "written" || practiceWrittenWrongActive) {
       setCurrentIdx(index);
       return;
     }
@@ -4752,12 +4801,15 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     } else {
       onProgressChange(prev => saveWrittenExamDraft(prev, draft));
     }
-  }, [buildCurrentWrittenDraft, mode, onProgressChange, questions, totalQ]);
+  }, [buildCurrentWrittenDraft, mode, practiceWrittenWrongActive, onProgressChange, questions, totalQ]);
 
   useEffect(() => {
-    if (mode !== "daily") return;
-    onProgressChange(prev => ensureDailyChallenge(prev, getLocalDateKey(), qualitySignals).progress);
-  }, [mode, onProgressChange, qualitySignals]);
+    if (!dailyChallenge) return;
+    onProgressChange(prev => getDailyChallenge(prev, dailyChallenge.date) ? prev : {
+      ...prev, dailyChallenges: { ...prev.dailyChallenges, [dailyChallenge.date]: dailyChallenge },
+      updatedAt: new Date().toISOString(),
+    });
+  }, [dailyChallenge, onProgressChange]);
 
   useEffect(() => {
     if (mode !== "sprint" || !questions?.length) return;
@@ -4922,10 +4974,10 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     setLocked(nextLocked);
     setLastBreakdown(pointBreakdown);
     setSessionStats(nextStats);
-    if (mode === "sprint" && currentIdx === totalQ - 1) {
+    if (mode === "sprint" && nextStats.total === totalQ) {
       setShowSprintCompleteModal(true);
     }
-    if (practiceWrittenWrongActive && currentIdx === totalQ - 1) {
+    if (practiceWrittenWrongActive && nextStats.total === totalQ) {
       setShowPracticeWrongCompleteModal(true);
     }
     const categoryDraft = mode === "category"
@@ -4949,6 +5001,12 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
         sessionId: sessionIdRef.current,
         streakPosition: nextStreak,
       });
+      if (mode === "sprint" && nextStats.total === totalQ) {
+        const session = answeredProgress.sprintSessions.find(item => item.id === sessionIdRef.current);
+        if (session) return recordSprintSession(answeredProgress, {
+          ...session, ...nextStats, completedAt: new Date().toISOString(),
+        });
+      }
       return categoryDraft && sessionTitle
         ? saveCategoryDraft(recordTopicCoverage(answeredProgress, sessionTitle, q.id, getQuestionsForMcqTopic(sessionTitle), selectedOverride), sessionTitle, categoryDraft)
         : answeredProgress;
@@ -5018,7 +5076,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   // 1–5 and Up/Down pick an option; Enter/Space submit, then advance.
   useWindowKeydown(event => {
     {
-      if (!isActive || retryQuestions || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
+      if (!isActive || retryQuestions || showSprintCompleteModal || showPracticeWrongCompleteModal || event.defaultPrevented || event.ctrlKey || event.metaKey || event.altKey) return;
       if (isShortcutIgnoredTarget(event.target)) return;
 
       const advance = isSubmitOrAdvanceKey(event);
@@ -5030,7 +5088,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
         event.preventDefault();
         if (!event.repeat) {
           if (categoryBatchComplete) showBatchResults();
-          else onBack();
+          else exitSession();
         }
         return;
       }
@@ -5373,6 +5431,9 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
 
   const startNewWrittenExam = useCallback(() => {
     initialHistoryRef.current = null;
+    sourceExamIdRef.current = null;
+    setPracticeWrittenWrongActive(false);
+    setShowPracticeWrongCompleteModal(false);
     const nextQuestions = getSessionQuestions("written", progress, qualitySignals);
     const nextSessionId = makeWrittenExamSessionId();
     const nextOptionOrders = createOptionOrders(nextQuestions);
@@ -5489,6 +5550,10 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
 
   const restartWrittenExam = () => {
     startNewWrittenExam();
+    if (historicalExam) {
+      saveCheckpoint(null);
+      onStartLiveExam();
+    }
   };
 
   const startNewSprint = () => {
@@ -5518,9 +5583,9 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
 
-  const retryPracticeWrong = () => {
-    setQuestions(wrongSessionQuestions);
-    setOptionOrders(createOptionOrders(wrongSessionQuestions));
+  const startPracticeRound = nextQuestions => {
+    setQuestions(nextQuestions);
+    setOptionOrders(createOptionOrders(nextQuestions));
     setCurrentIdx(0);
     setAnswers({});
     setLocked({});
@@ -5532,16 +5597,28 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   };
 
   if (retryQuestions) {
-    return <WrongAnswerPractice questions={retryQuestions.map(question => ({ ...question, stem: getMcqStem(question) }))} title={modeTitle} isActive={isActive}
+    return <WrongAnswerPractice checkpointScope={`retry:${checkpointScope}`} questions={retryQuestions.map(question => ({ ...question, stem: getMcqStem(question) }))} title={modeTitle} isActive={isActive}
       onBack={() => {
         setRetryQuestions(null);
         window.scrollTo(0, 0);
+      }}
+      onFresh={() => {
+        setRetryQuestions(null);
+        if (mode === "category" && onlyUnmastered && !unmasteredCount) onOpenWholeCategory();
+        else if (mode === "category") startNewCategory(categoryChunkSize, true);
+        else if (mode === "sprint") startNewSprint();
+        else startPracticeRound(getSessionQuestions(mode, progress, qualitySignals, practiceSize));
       }}
       finishLabel={mode === "category" ? "Ολοκλήρωση εξάσκησης" : null}
       onAnswer={(question, answer, metadata) => onProgressChange(previous => recordQuestionAnswer(previous, question, answer, {
         ...metadata, mode: "weakness", confidence: 3, pointsAwarded: 0,
       }))} />;
   }
+
+  const exitSession = () => {
+    if (practice) saveCheckpoint(null);
+    onBack();
+  };
 
   const categoryMistakesButton = wrongSessionQuestions.length > 0 && (
     <button type="button" className="results-btn" onClick={() => setRetryQuestions(wrongSessionQuestions)}>Εξάσκηση μόνο των λαθών ({wrongSessionQuestions.length})</button>
@@ -5965,7 +6042,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
 
   return (
     <div className="test-container mcq-layout-wrap" {...mcqSwipe}>
-      <button className="back-link" onClick={practiceWrittenWrongActive ? exitPracticeWrittenWrong : onBack}>
+      <button className="back-link" onClick={practiceWrittenWrongActive ? exitPracticeWrittenWrong : exitSession}>
         <Icons.ChevronLeft /> {practice?.backLabel || (practiceWrittenWrongActive ? "Αποτελέσματα" : "Μενού MCQ")}
       </button>
 
@@ -5976,7 +6053,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
             <button
               type="button"
               className="mcq-header-back-btn"
-              onClick={practiceWrittenWrongActive ? exitPracticeWrittenWrong : onBack}
+              onClick={practiceWrittenWrongActive ? exitPracticeWrittenWrong : exitSession}
               aria-label={practice ? `Πίσω: ${practice.backLabel}` : practiceWrittenWrongActive ? "Επιστροφή στα αποτελέσματα" : "Επιστροφή στο Μενού MCQ"}
               title={practice?.backLabel || (practiceWrittenWrongActive ? "Αποτελέσματα" : "Μενού MCQ")}
             >
@@ -6124,14 +6201,26 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
             <h2>Αποτελέσματα επανάληψης</h2>
             <div className="results-score">{questions.length - wrongSessionQuestions.length}/{questions.length}</div>
             <p>{wrongSessionQuestions.length ? `${wrongSessionQuestions.length} λάθη χρειάζονται ακόμη επανάληψη.` : 'Όλες οι απαντήσεις σωστές!'}</p>
-            {wrongSessionQuestions.length > 0 && <button type="button" className="results-btn primary" onClick={retryPracticeWrong}>Επανάληψη των υπόλοιπων {wrongSessionQuestions.length} λαθών</button>}
+            <button type="button" className="results-btn" onClick={() => startPracticeRound(sessionQuestions)}>Νέα συνεδρία εξάσκησης</button>
+            {practice.onFresh && <button type="button" className="results-btn" onClick={() => {
+              saveCheckpoint(null);
+              practice.onFresh();
+            }}>Νέα συνεδρία στην αρχική λειτουργία</button>}
+            {wrongSessionQuestions.length > 0 && <button type="button" className="results-btn primary" onClick={() => startPracticeRound(wrongSessionQuestions)}>Επανάληψη των υπόλοιπων {wrongSessionQuestions.length} λαθών</button>}
+          </section>
+        )}
+        {!practice && ["random", "bookmarks", "daily", "weakness"].includes(mode) && totalQ > 0 && sessionStats.total === totalQ && (
+          <section className="results written-results" aria-label="Αποτελέσματα συνεδρίας">
+            <h2>Η συνεδρία ολοκληρώθηκε</h2>
+            <p>{sessionStats.correct}/{totalQ}</p>
+            <button type="button" className="results-btn" onClick={() => startPracticeRound(getSessionQuestions(mode, progress, qualitySignals, practiceSize))}>Νέα συνεδρία</button>
           </section>
         )}
         {categoryBatchComplete && (
           <button type="button" className="results-btn primary" onClick={showBatchResults}>Αποτελέσματα ομάδας</button>
         )}
         {categoryRetryComplete && (
-          <button type="button" className="results-btn primary" onClick={onBack}>{practice.finishLabel}</button>
+          <button type="button" className="results-btn primary" onClick={exitSession}>{practice.finishLabel}</button>
         )}
         {!practice && mode !== "written" && wrongSessionQuestions.length > 0 && (
           <button type="button" className="results-btn" onClick={() => setRetryQuestions(wrongSessionQuestions)}>
@@ -6170,7 +6259,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
               <Icons.ChevronLeft /> Προηγούμενη
             </button>
             {!isLocked && (
-              <button className="nav-btn primary" onClick={() => { submitAnswer(); setShowSprintCompleteModal(true); }} disabled={selected === undefined || (Array.isArray(selected) && !selected.length)}>
+              <button className="nav-btn primary" onClick={() => submitAnswer()} disabled={selected === undefined || (Array.isArray(selected) && !selected.length)}>
                 <Icons.Lock /> Καταχώρηση
               </button>
             )}
@@ -6466,19 +6555,15 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
               {sessionStats.incorrect > 0 ? ` · ${sessionStats.incorrect} ερωτήσεις χρειάζονται ακόμη επανάληψη` : " · Όλα τα λάθη κατακτήθηκαν!"}
             </p>
             <div className="modal-actions" style={{ width: "100%", marginTop: "var(--s2)" }}>
+              <button type="button" className="results-btn" onClick={restartWrittenExam}>Νέα προσομοίωση</button>
               {sessionStats.incorrect > 0 && (
                 <button
                   type="button"
                   className="results-btn primary"
                   onClick={() => {
-                    const remainingWrong = questions.filter(item => answers[item.id] !== item.correct);
+                    const remainingWrong = wrongSessionQuestions;
                     if (remainingWrong.length > 0) {
-                      setQuestions(remainingWrong);
-                      setOptionOrders(createOptionOrders(remainingWrong));
-                      setCurrentIdx(0);
-                      setAnswers({});
-                      setLocked({});
-                      setSessionStats({ correct: 0, incorrect: 0, total: 0, currentStreak: 0, maxStreak: 0, points: 0 });
+                      startPracticeRound(remainingWrong);
                       setShowPracticeWrongCompleteModal(false);
                       window.scrollTo({ top: 0, behavior: "smooth" });
                     }
@@ -9323,6 +9408,7 @@ export default function App() {
     ? getWrittenExamSessions(mcqProgress).find(session => session.id === retainedMcqReviewId)
     : null;
   const historicalExam = historicalSession ? {
+    id: historicalSession.id,
     ...recoverWrittenExam(historicalSession, [...(mcqProgress.attempts || []), ...(historicalAttempts[`${activeProfile?.id}:${retainedMcqReviewId}`] || [])], getQuestionById, getWrittenExamResult, mcqProgress),
     completedAt: historicalSession.completedAt,
   } : null;
@@ -9376,6 +9462,7 @@ export default function App() {
   const inMcqTest = Boolean(activeProfile && screen === 'mcq' && testMode);
 
   return (
+    <McqDraftProfile.Provider key={`${activeProfile?.id}:${mcqProgress.resetAt || ""}`} value={activeProfile && `${activeProfile.id}:${mcqProgress.resetAt || ""}`}>
     <McqPracticeProvider progress={mcqProgress} onProgressChange={updateMcqProgress}>
     <div className="app">
       <a className="skip-link" href="#main-content">Μετάβαση στο κύριο περιεχόμενο</a>
@@ -9513,7 +9600,7 @@ export default function App() {
         )}
         {activeProfile && retainedMcqMode === 'vignettes' && mcqFeatureData.vignettes && (
           <div style={mcqSessionVisible ? undefined : { display: 'none' }}>
-          <McqVignetteMode
+          <McqVignetteMode isActive={mcqSessionVisible}
             vignettes={mcqFeatureData.vignettes.vignettes}
             progress={mcqProgress}
             onProgressChange={updateMcqProgress}
@@ -9524,7 +9611,7 @@ export default function App() {
         )}
         {activeProfile && retainedMcqMode === 'matching' && mcqFeatureData.matching && (
           <div style={mcqSessionVisible ? undefined : { display: 'none' }}>
-          <McqMatchingMode
+          <McqMatchingMode isActive={mcqSessionVisible}
             matchingSets={mcqFeatureData.matching.matchingSets}
             onBack={() => setTestMode(null)}
             onHome={() => { setTestMode(null); setScreen('home'); }}
@@ -9533,7 +9620,7 @@ export default function App() {
         )}
         {activeProfile && retainedMcqMode === 'DSM5' && mcqFeatureData.DSM5 && (
           <div style={mcqSessionVisible ? undefined : { display: 'none' }}>
-          <DSM5McqMode
+          <DSM5McqMode isActive={mcqSessionVisible}
             chapters={mcqFeatureData.DSM5.chapters}
             questionBank={mcqFeatureData.DSM5.questionBank}
             onBack={() => setTestMode(null)}
@@ -9555,6 +9642,7 @@ export default function App() {
             progress={mcqProgress}
             qualitySignals={mcqQualitySignals}
             onProgressChange={updateMcqProgress}
+            onStartLiveExam={() => navigate(pathForMcqMode("written"), { replace: true })}
             onOpenWholeCategory={() => navigate(pathForMcqMode("category", retainedMcqTopic))}
             onlyUnmastered={retainedMcqMode === "category" && retainedOnlyUnmastered}
             sessionQuestions={retainedMcqMode === 'category' ? selectedMcqTopicQuestions : null}
@@ -9726,5 +9814,6 @@ export default function App() {
       {supportWidgetEnabled && <SupportWidget delayMinutes={supportWidgetDelayMinutes} />}
     </div>
     </McqPracticeProvider>
+    </McqDraftProfile.Provider>
   );
 }
