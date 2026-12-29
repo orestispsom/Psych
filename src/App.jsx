@@ -2299,6 +2299,10 @@ function saveCategoryDraft(progress, topic, draft) {
   const normalizedDraft = normalizeCategoryDraft(topic, draft);
   if (!normalizedDraft) return progress;
 
+  if (normalizedDraft.lockedQuestionIds.length === normalizedDraft.questionIds.length) {
+    return clearCategoryDraft(progress, topic);
+  }
+
   const cycle = getTopicCycle(progress, topic, getQuestionsForMcqTopic(topic));
   return {
     ...progress,
@@ -3555,13 +3559,15 @@ function McqTopicSelect({ onBack, onHome, onSelectTopic, progress, onlyUnmastere
               <button
                 key={topic}
                 className="item"
-                disabled={!count || (onlyUnmastered && mastery.mastered >= count)}
+                disabled={!count}
                 onClick={() => onSelectTopic(topic)}
               >
                 <span className="item-body">
                   <span className="item-title">{topic}</span>
                   <span className="item-meta">
-                    <span>{cycle.completed}/{cycle.total} απαντημένες · {cycle.remainingQuestions.length} απομένουν · Κύκλος {cycle.round}{cycle.isComplete ? " · Ολοκληρώθηκε" : ""}</span>
+                    <span>{onlyUnmastered
+                      ? `${filterCategoryQuestions(cycle.remainingQuestions, progress, true).length} μη mastered απομένουν στον τρέχοντα κύκλο`
+                      : `${cycle.completed}/${cycle.total} απαντημένες · ${cycle.remainingQuestions.length} απομένουν · Κύκλος ${cycle.round}${cycle.isComplete ? " · Ολοκληρώθηκε" : ""}`}</span>
                     <span>{onlyUnmastered ? `${count - mastery.mastered} μη mastered` : `${mastery.mastered}/${count} mastered (${percent}%)`}</span>
                   </span>
                 </span>
@@ -4524,7 +4530,7 @@ function isMcqSelectionCorrect(question, selection) {
   return values.length === question.correct.length && question.correct.every(index => values.includes(index));
 }
 
-function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack, onHome, sessionQuestions = null, sessionTitle = null, isActive = true, sprintSize = SPRINT_SESSION_SIZE, practiceSize = WEAKNESS_SESSION_SIZE, historicalExam = null, practice = null, onlyUnmastered = false, onMcqMenu }) {
+function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack, onHome, sessionQuestions = null, sessionTitle = null, isActive = true, sprintSize = SPRINT_SESSION_SIZE, practiceSize = WEAKNESS_SESSION_SIZE, historicalExam = null, practice = null, onlyUnmastered = false, onMcqMenu, onOpenWholeCategory }) {
   const initialHistoryRef = useRef(historicalExam);
   const sprintSizeRef = useRef(sprintSize);
   const initialWrittenDraftRef = useRef(mode === "written" && !historicalExam ? getWrittenExamDraft(progress) : null);
@@ -4619,8 +4625,10 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
   const questionStatus = getQuestionStatus(questionRecord);
   const progressStats = summarizeMcqProgress(progress);
   const categoryCycle = mode === "category" && sessionTitle ? getTopicCycle(progress, sessionTitle, getQuestionsForMcqTopic(sessionTitle)) : null;
-  const hasUnmasteredInTopic = onlyUnmastered && categoryCycle && getQuestionsForMcqTopic(sessionTitle).some(question => !isQuestionMastered(getQuestionProgress(progress, question.id)));
   const categoryRemaining = categoryCycle ? filterCategoryQuestions(categoryCycle.remainingQuestions, progress, onlyUnmastered).length : 0;
+  const unmasteredCount = categoryCycle
+    ? filterCategoryQuestions(eligibleTopicQuestions(getQuestionsForMcqTopic(sessionTitle)), progress, true).length
+    : 0;
   const categoryAllAnswered = mode === "category" && questions.length > 0 && questions.every(question => locked[question.id]);
   const wrongSessionQuestions = categoryCycle
     ? categoryCycle.wrongQuestionIds.map(getQuestionById).filter(Boolean)
@@ -4989,7 +4997,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
 
   // Keyboard: answering thousands of MCQs should not require the mouse.
   const categoryBatchComplete = categoryDraftChoice === "active" && categoryAllAnswered;
-  const categoryCycleComplete = categoryCycle?.isComplete;
+  const categoryCycleComplete = Boolean(categoryCycle && categoryRemaining === 0);
   const categoryResultsVisible = mode === "category" &&
     ((categoryBatchComplete && showCategoryResults) || (categoryCycleComplete && categoryDraftChoice === "choice"));
   const wrongBatchQuestions = categoryResultsVisible
@@ -5410,14 +5418,16 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     persistWrittenDraft();
   }, [persistWrittenDraft]);
 
-  const startNewCategory = useCallback((count = categoryChunkSize, reset = false) => {
+  const startNewCategory = useCallback((count = categoryChunkSize, reset = false, unmastered = onlyUnmastered) => {
     if (mode !== "category" || !sessionTitle) return;
     const allTopicQuestions = getQuestionsForMcqTopic(sessionTitle);
-    const nextProgress = reset || categoryCycle?.isComplete ? startNextTopicCycle(progress, sessionTitle, allTopicQuestions, reset) : progress;
+    const freshRound = reset || categoryCycleComplete;
+    const beginRound = current => freshRound ? startNextTopicCycle(current, sessionTitle, allTopicQuestions, true) : current;
+    const nextProgress = beginRound(progress);
     const nextQuestions = filterCategoryQuestions(
       selectTopicPracticeQuestions(allTopicQuestions, nextProgress, qualitySignals, sessionTitle),
       nextProgress,
-      onlyUnmastered,
+      unmastered,
     ).slice(0, count === "all" ? Infinity : count);
     if (!nextQuestions.length) return;
     const nextSessionId = makeCategorySessionId();
@@ -5465,12 +5475,12 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
     setCategoryDraftChoice("active");
     if (nextDraft) {
       onProgressChange(prev => {
-        const base = reset || categoryCycle?.isComplete ? startNextTopicCycle(prev, sessionTitle, allTopicQuestions, reset) : prev;
+        const base = beginRound(prev);
         return saveCategoryDraft(clearCategoryDraft(base, sessionTitle), sessionTitle, nextDraft);
       });
     }
     window.scrollTo({ top: 0, behavior: "smooth" });
-  }, [mode, onProgressChange, progress, qualitySignals, sessionTitle, categoryCycle?.isComplete, categoryChunkSize, onlyUnmastered]);
+  }, [mode, onProgressChange, progress, qualitySignals, sessionTitle, categoryCycleComplete, categoryChunkSize, onlyUnmastered]);
 
   const continueCategory = useCallback(() => {
     setCategoryDraftChoice("active");
@@ -5533,39 +5543,38 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
       }))} />;
   }
 
-  if (mode === "category" && onlyUnmastered && !categoryRemaining && !categoryCycleComplete && categoryDraftChoice === "choice") {
-    return (
-      <section className="test-container">
-        <button className="back-link" onClick={onBack}><Icons.ChevronLeft /> Κατηγορίες</button>
-        <h2>{sessionTitle}</h2>
-        <p role="status">Δεν απομένουν μη mastered ερωτήσεις στον τρέχοντα κύκλο.</p>
-      </section>
-    );
-  }
+  const categoryMistakesButton = wrongSessionQuestions.length > 0 && (
+    <button type="button" className="results-btn" onClick={() => setRetryQuestions(wrongSessionQuestions)}>Εξάσκηση μόνο των λαθών ({wrongSessionQuestions.length})</button>
+  );
 
   if (categoryResultsVisible) {
-
+    let resultLabel = "Η ομάδα ολοκληρώθηκε";
+    if (categoryCycleComplete) {
+      resultLabel = onlyUnmastered
+        ? "Δεν απομένουν άλλες μη mastered ερωτήσεις σε αυτόν τον κύκλο"
+        : `Ο κύκλος ${categoryCycle.round} ολοκληρώθηκε`;
+    }
     return (
       <section className="results written-results category-cycle-complete">
         <h2 ref={categoryResultsHeading} tabIndex={-1}>{sessionTitle}</h2>
-        <div className="results-label">{categoryCycleComplete ? `Ο κύκλος ${categoryCycle.round} ολοκληρώθηκε` : "Η ομάδα ολοκληρώθηκε"}</div>
+        <div className="results-label">{resultLabel}</div>
         {categoryBatchComplete && <div className="results-score">{totalQ - wrongBatchQuestions.length}/{totalQ}</div>}
-        <p>{categoryRemaining} ερωτήσεις απομένουν στην κατηγορία.</p>
+        <p>{categoryRemaining} ερωτήσεις απομένουν στον τρέχοντα κύκλο. Μη mastered στην κατηγορία: {unmasteredCount}.</p>
         <div className="results-actions">
           <button type="button" className="results-btn" onClick={onBack}>Ερωτήσεις ανά Κατηγορία</button>
           <button type="button" className="results-btn" onClick={onMcqMenu}>Μενού MCQ</button>
-          {(!onlyUnmastered || hasUnmasteredInTopic) && <button type="button" className="results-btn" onClick={() => setConfirmCategoryReset(true)}>Νέα συνεδρία από την αρχή</button>}
-          {categoryCycleComplete && (!onlyUnmastered || hasUnmasteredInTopic) && (
+          {!categoryCycleComplete && <button type="button" className="results-btn" onClick={() => setConfirmCategoryReset(true)}>Νέα συνεδρία από την αρχή</button>}
+          {categoryCycleComplete && !onlyUnmastered && (
             <button type="button" className="results-btn primary" onClick={() => startNewCategory()}>Έναρξη επόμενου κύκλου</button>
           )}
-          {!categoryCycleComplete && categoryRemaining > 0 && [10, 25].map(count => (
+          {categoryRemaining > 0 && [10, 25].map(count => (
             <button key={count} type="button" className="results-btn primary" onClick={() => startNewCategory(count)}>
               Συνέχεια με έως {count} ερωτήσεις
             </button>
           ))}
-          {wrongSessionQuestions.length > 0 && (
-            <button type="button" className="results-btn" onClick={() => setRetryQuestions(wrongSessionQuestions)}>Εξάσκηση μόνο των λαθών ({wrongSessionQuestions.length})</button>
-          )}
+          {categoryMistakesButton}
+          {unmasteredCount > 0 && <button type="button" className="results-btn" onClick={() => startNewCategory("all", true, true)}>Επανάληψη μη mastered ({unmasteredCount})</button>}
+          {onlyUnmastered && <button type="button" className="results-btn" onClick={onOpenWholeCategory}>Εξάσκηση σε ολόκληρη την κατηγορία</button>}
         </div>
         {confirmCategoryReset && <div className="explanation-box" role="group" aria-label="Επιβεβαίωση μηδενισμού">
           <p>Να ξεκινήσει νέος κύκλος για αυτή την κατηγορία; Η συνολική επίδοση, το mastery και οι άλλες κατηγορίες διατηρούνται.</p>
@@ -5589,6 +5598,7 @@ function McqTest({ mode, progress, qualitySignals = {}, onProgressChange, onBack
             Συνέχεια από την ερώτηση {currentIdx + 1}
             <small>Συνέχισε την αποθηκευμένη ομάδα ερωτήσεων.</small>
           </button>}
+          {categoryMistakesButton}
           <h3>Πόσες ερωτήσεις θέλεις να απαντήσεις;</h3>
           <div className="mini-test-sizes" role="group" aria-label="Μέγεθος ομάδας ερωτήσεων">
             {[10, 25, 50, 'all'].map(count => <button key={count} type="button" className="results-btn" onClick={() => startNewCategory(count)}>
@@ -9545,6 +9555,7 @@ export default function App() {
             progress={mcqProgress}
             qualitySignals={mcqQualitySignals}
             onProgressChange={updateMcqProgress}
+            onOpenWholeCategory={() => navigate(pathForMcqMode("category", retainedMcqTopic))}
             onlyUnmastered={retainedMcqMode === "category" && retainedOnlyUnmastered}
             sessionQuestions={retainedMcqMode === 'category' ? selectedMcqTopicQuestions : null}
             sessionTitle={retainedMcqMode === 'category' ? retainedMcqTopic : null}
