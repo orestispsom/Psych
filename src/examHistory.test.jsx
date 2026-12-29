@@ -70,17 +70,30 @@ it('reopens saved results after reload, reviews mistakes, and retries without ov
   expect(profile().mcqProgress.writtenExamDraft).toEqual(draft);
   await user.click(screen.getByRole('button', { name: /Εξάσκηση μόνο των λαθών \(1\)/ }));
   expect(view.container.querySelector('.mcq-q-index').textContent).toMatch(/1\s*\/\s*1/);
-  const retryOptions = [...view.container.querySelectorAll('.options-list button')];
   await user.keyboard('{ArrowDown}');
+  const pendingChoice = view.container.querySelector('.option-btn.selected').textContent;
+  view.unmount();
+  view = render(<BrowserRouter><App /></BrowserRouter>);
+  await waitFor(() => expect(view.container.querySelector('.option-btn.selected')?.textContent).toBe(pendingChoice));
+  expect(profile().mcqProgress.writtenExamDraft).toEqual(draft);
+  const retryOptions = [...view.container.querySelectorAll('.options-list button')];
   expect(retryOptions[0]).toHaveAttribute('aria-pressed', 'true');
   await user.keyboard('{ArrowUp}');
   expect(retryOptions.at(-1)).toHaveAttribute('aria-pressed', 'true');
-  const correctPosition = retryOptions.findIndex(button => button.querySelector('span:nth-child(2)').textContent === question.options[question.correct]);
+  const wrongPosition = retryOptions.findIndex(button => button.querySelector('span:nth-child(2)').textContent === question.options[wrongIndex]);
+  await user.keyboard(`${wrongPosition + 1} `);
+  await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: /Επανάληψη των υπόλοιπων 1 λαθών/ }));
+  expect(screen.getByRole('button', { name: 'Καταχώρηση' })).toBeDisabled();
+  const correctPosition = [...view.container.querySelectorAll('.options-list button')].findIndex(button => button.querySelector('span:nth-child(2)').textContent === question.options[question.correct]);
   await user.keyboard(`${correctPosition + 1} `);
   await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Επιστροφή στα αποτελέσματα' }));
   expect(screen.getByRole('button', { name: /Εξάσκηση μόνο των λαθών \(1\)/ })).toBeInTheDocument();
   expect(profile().mcqProgress.writtenExamDraft).toEqual(draft);
   expect(profile().mcqProgress.writtenExamSessions).toHaveLength(1);
+  await user.click(screen.getByRole('button', { name: /Νέα προσομοίωση/ }));
+  await waitFor(() => expect(window.location.search).toBe(''));
+  expect(profile().mcqProgress.writtenExamDraft.sessionId).not.toBe(draft.sessionId);
+  expect(profile().mcqProgress.writtenExamDraft.questionIds).toHaveLength(100);
 }, 20000);
 
 

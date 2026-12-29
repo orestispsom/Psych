@@ -25,7 +25,7 @@ it('opens a profile-specific Athens calendar date from Home and reviews recorded
       questions:{}, attempts:[attempt], sprintSessions:[],writtenExamSessions:[],
     }}},
   }))
-  const { container } = render(<BrowserRouter><App /></BrowserRouter>)
+  const { container, unmount } = render(<BrowserRouter><App /></BrowserRouter>)
   const region = await screen.findByRole('region',{name:'Ημερολόγιο MCQ'})
   expect(within(region).getByText('1 MCQ')).toBeTruthy()
   await user.click(within(region).getByRole('button',{name:/1 απαντήσεις/}))
@@ -37,6 +37,14 @@ it('opens a profile-specific Athens calendar date from Home and reviews recorded
   await user.click(review)
   expect(await screen.findByText(question.stem || question.question || question.prompt,{exact:true})).toBeTruthy()
   expect(container.querySelector('.mcq-layout-wrap')).toBeTruthy()
+  await user.click(within(container.querySelector('.options-list')).getByText(question.options[wrongIndex], {exact:true}))
+  unmount()
+  const restored = render(<BrowserRouter><App /></BrowserRouter>)
+  await waitFor(() => expect(restored.container.querySelector('.option-btn.selected')).toHaveTextContent(question.options[wrongIndex]))
+  await user.click(screen.getByRole('button',{name:'Καταχώρηση'}))
+  expect(screen.getByRole('button',{name:'Επανάληψη των υπόλοιπων 1 λαθών'})).toBeEnabled()
+  await user.click(screen.getByRole('button',{name:'Νέα συνεδρία εξάσκησης'}))
+  expect(screen.getByRole('button',{name:'Καταχώρηση'})).toBeDisabled()
   await user.click(screen.getByRole('button',{name:'Επιστροφή στα αποτελέσματα ημέρας',exact:true}))
   expect(await screen.findByText('Απαντήσεις MCQ')).toBeTruthy()
 },20000)
