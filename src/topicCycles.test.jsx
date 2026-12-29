@@ -78,6 +78,7 @@ it('retains mistakes from a completed topic round after reload', async () => {
   await user.click(screen.getByRole('button', { name: /Καταχώρηση/ }));
   await user.click(screen.getByRole('button', { name: 'Αποτελέσματα ομάδας' }));
   await screen.findByText('Ο κύκλος 1 ολοκληρώθηκε');
+  expect(profile().mcqProgress.categoryDrafts[topic]).toBeUndefined();
   view.unmount();
   window.history.pushState({}, '', '/mcq/category');
   view = mount();
@@ -189,4 +190,37 @@ it('caps the final chunk and offers a fresh round after all remaining questions 
   await user.click(screen.getByRole('button', { name: 'Έναρξη επόμενου κύκλου' }));
   expect(profile().mcqProgress.categoryDrafts[topic].questionIds).toHaveLength(25);
   expect(profile().mcqProgress.topicCycles[topic].round).toBe(2);
+}, 20000);
+
+it('reopens six covered but unmastered questions and resumes that fresh session after reload', async () => {
+  const user = userEvent.setup();
+  const six = topicQuestions.slice(0, 6);
+  seed({
+    questions: Object.fromEntries(topicQuestions.slice(6).map(q => [q.id, { masteryLevel: 5 }])),
+    topicCycles: { [topic]: { round: 3, coveredQuestionIds: six.map(q => String(q.id)), wrongQuestionIds: [String(six[0].id)] } },
+  });
+  let view = mount();
+  await user.click(await screen.findByRole('checkbox', { name: /Μόνο μη mastered/ }));
+  await openTopic(user, view.container);
+  expect(screen.getByRole('button', { name: 'Εξάσκηση μόνο των λαθών (1)' })).toBeEnabled();
+  await user.click(screen.getByRole('button', { name: 'Επανάληψη μη mastered (6)' }));
+  expect(new Set(profile().mcqProgress.categoryDrafts[topic].questionIds.map(String))).toEqual(new Set(six.map(q => String(q.id))));
+  expect(profile().mcqProgress.topicCycles[topic].round).toBe(4);
+  const answered = await answer(user, view.container);
+  view.unmount();
+  view = mount();
+  await user.click(await screen.findByRole('button', { name: /Συνέχεια από την ερώτηση/ }));
+  expect(view.container.querySelector('.mcq-q-index')).toHaveTextContent('1 / 5');
+  expect(displayedQuestion(view.container).id).not.toBe(answered);
+}, 20000);
+
+it('opens a fully mastered category from the filter and offers practice across the whole category', async () => {
+  const user = userEvent.setup();
+  seed({ questions: Object.fromEntries(topicQuestions.map(q => [q.id, { masteryLevel: 5 }])) });
+  const view = mount();
+  await user.click(await screen.findByRole('checkbox', { name: /Μόνο μη mastered/ }));
+  await openTopic(user, view.container);
+  await user.click(screen.getByRole('button', { name: 'Εξάσκηση σε ολόκληρη την κατηγορία' }));
+  await user.click(screen.getByRole('button', { name: '10 ερωτήσεις' }));
+  expect(view.container.querySelector('.mcq-q-index')).toHaveTextContent('1 / 10');
 }, 20000);
