@@ -31,14 +31,14 @@ it('orders the seven cards and explains delayed exam feedback', async () => {
   expect(container.querySelectorAll('.mode-tile-clinical')).toHaveLength(2);
 });
 
-it.each([10, 25, 50, 100])('starts error review with %i previously wrong questions', async count => {
+it.each([10, 25, 50, 100, 'all'])('starts error review with %s previously wrong questions', async count => {
   const user = userEvent.setup();
   const { container } = boot(wrongProgress());
   await user.click(await screen.findByText('Επανάληψη λαθών'));
   const dialog = screen.getByRole('dialog');
-  expect(within(dialog).getAllByRole('button')).toHaveLength(5);
-  await user.click(within(dialog).getByRole('button', { name: `${count} ερωτήσεις` }));
-  await waitFor(() => expect(container.querySelector('.mcq-q-index')).toHaveTextContent(`1 / ${count}`));
+  expect(within(dialog).getAllByRole('button')).toHaveLength(6);
+  await user.click(within(dialog).getByRole('button', { name: count === 'all' ? 'Όλες οι ερωτήσεις' : `${count} ερωτήσεις` }));
+  await waitFor(() => expect(container.querySelector('.mcq-q-index')).toHaveTextContent(`1 / ${count === 'all' ? wrongQuestions.length : count}`));
   expect(window.location.search).toBe(`?count=${count}`);
   const id = Number(container.querySelector('.mcq-q-id').textContent.replace('#', ''));
   expect(wrongQuestions.some(q => q.id === id)).toBe(true);
